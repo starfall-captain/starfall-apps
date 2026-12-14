@@ -41,12 +41,13 @@ document.getElementById('f').onchange=async ev=>{
       for(let i=0;i<rows.length;i+=200){const{error}=await sb.from('ml_'+c).upsert(rows.slice(i,i+200));if(error)throw new Error(c+': '+error.message)}
       log('Records '+c+': '+rows.length+' copied');
     }
-    const ids=Object.keys(out.files||{});let done=0,failed=[];log('Files: 0 of '+ids.length);
+    const all=Object.keys(out.files||{});const have=new Set();{let off=0;for(;;){const{data,error}=await sb.storage.from('files').list('',{limit:1000,offset:off});if(error)break;data.forEach(o=>have.add(o.name));if(data.length<1000)break;off+=1000}}
+    const ids=all.filter(id=>!have.has(id));let done=0,failed=[];log('Files already in Supabase: '+(all.length-ids.length)+' | to copy: '+ids.length);log('Files: 0 of '+ids.length);
     let k=0;const worker=async()=>{while(k<ids.length){const id=ids[k++];try{
       const f=zip.file('files/'+id);if(!f)throw new Error('not in zip');
       const blob=await f.async('blob');
-      const{error}=await sb.storage.from('files').upload(id,blob,{contentType:out.files[id].type||'application/octet-stream',upsert:true});
-      if(error)throw error;done++}catch(e){failed.push(id+' ('+(e.message||e)+')')}
+      let error;for(let t=0;t<3;t++){({error}=await sb.storage.from('files').upload(id,blob,{contentType:out.files[id].type||'application/octet-stream',upsert:true}));if(!error)break;await new Promise(r=>setTimeout(r,1500*(t+1)))}
+      if(error)throw new Error((error.message||error)+' | '+(blob.size/1048576).toFixed(1)+' MB | '+(out.files[id].type||'?'));done++}catch(e){failed.push(id+' ('+(e.message||e)+')')}
       setLast('Files: '+done+' of '+ids.length+(failed.length?' | '+failed.length+' failed':''))}};
     await Promise.all([worker(),worker(),worker(),worker()]);
     log('Checking…');
@@ -54,10 +55,10 @@ document.getElementById('f').onchange=async ev=>{
     for(const c of COLS){const{count,error}=await sb.from('ml_'+c).select('id',{count:'exact',head:true});const want=out.counts[c]||0,ok=!error&&count>=want;allOk=allOk&&ok;
       rowsHtml+='<tr><td>'+c+'</td><td>'+want+'</td><td>'+(error?'error':count)+'</td><td class="'+(ok?'ok':'bad')+'">'+(ok?'✓':'✗')+'</td></tr>'}
     let n=0,off=0;for(;;){const{data,error}=await sb.storage.from('files').list('',{limit:1000,offset:off});if(error)break;n+=data.length;if(data.length<1000)break;off+=1000}
-    const fok=n>=ids.length&&!failed.length;allOk=allOk&&fok;
+    const fok=n>=all.length&&!failed.length;allOk=allOk&&fok;
     rowsHtml+='<tr><td>photos and documents</td><td>'+ids.length+'</td><td>'+n+'</td><td class="'+(fok?'ok':'bad')+'">'+(fok?'✓':'✗')+'</td></tr></table>';
     if((out.missingFiles||[]).length)rowsHtml+='<p>'+out.missingFiles.length+' file(s) could not be read from the old app during export.</p>';
-    if(failed.length)rowsHtml+='<p class="bad">Failed: '+failed.length+'. Run the import again to retry them.</p>';
+    if(failed.length)rowsHtml+='<p class="bad">Failed: '+failed.length+'. Run the import again to retry them.</p><pre style="white-space:pre-wrap;font-size:12px">'+failed.slice(0,15).join('\n').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</pre>';
     rowsHtml+='<p class="'+(allOk?'ok':'bad')+'">'+(allOk?'Everything matches. The move is complete.':'Something does not match – tell Claude.')+'</p>';
     const r=document.getElementById('res');r.innerHTML=rowsHtml;r.hidden=false;log('Done.');
   }catch(e){console.error(e);log('Stopped: '+(e.message||e))}
