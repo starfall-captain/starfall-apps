@@ -56,7 +56,7 @@ document.getElementById('f').onchange=async ev=>{
       rowsHtml+='<tr><td>'+c+'</td><td>'+want+'</td><td>'+(error?'error':count)+'</td><td class="'+(ok?'ok':'bad')+'">'+(ok?'✓':'✗')+'</td></tr>'}
     let n=0,off=0;for(;;){const{data,error}=await sb.storage.from('files').list('',{limit:1000,offset:off});if(error)break;n+=data.length;if(data.length<1000)break;off+=1000}
     const fok=n>=all.length&&!failed.length;allOk=allOk&&fok;
-    rowsHtml+='<tr><td>photos and documents</td><td>'+ids.length+'</td><td>'+n+'</td><td class="'+(fok?'ok':'bad')+'">'+(fok?'✓':'✗')+'</td></tr></table>';
+    rowsHtml+='<tr><td>photos and documents</td><td>'+all.length+'</td><td>'+n+'</td><td class="'+(fok?'ok':'bad')+'">'+(fok?'✓':'✗')+'</td></tr></table>';
     if((out.missingFiles||[]).length)rowsHtml+='<p>'+out.missingFiles.length+' file(s) could not be read from the old app during export.</p>';
     if(failed.length)rowsHtml+='<p class="bad">Failed: '+failed.length+'. Run the import again to retry them.</p><pre style="white-space:pre-wrap;font-size:12px">'+failed.slice(0,15).join('\n').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</pre>';
     rowsHtml+='<p class="'+(allOk?'ok':'bad')+'">'+(allOk?'Everything matches. The move is complete.':'Something does not match – tell Claude.')+'</p>';
