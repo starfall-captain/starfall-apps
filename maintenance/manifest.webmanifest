@@ -1,0 +1,13 @@
+{
+  "name": "Starfall Maintenance Log",
+  "short_name": "Maintenance",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b4f5c",
+  "theme_color": "#0b4f5c",
+  "icons": [
+    { "src": "app-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

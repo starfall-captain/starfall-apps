@@ -1,0 +1,180 @@
+/* Starfall apps – Supabase connection shared by all three apps.
+   Provides the small "claude.use(...)" interface the apps were written against,
+   backed by Supabase tables (id, data jsonb) and the private "files" storage bucket. */
+(() => {
+  const URL_ = 'https://nxkemnokgqbstzhjhiss.supabase.co';
+  const KEY = 'sb_publishable_gDqCWeeS2ecFn0eSFE_nnw_EgC_NvmJ';
+  const BUCKET = 'files';
+  const PREFIX = (document.currentScript && document.currentScript.dataset.prefix) || 'ml_';
+  const sb = supabase.createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  window.SB = { client: sb, prefix: PREFIX };
+
+  /* ---------- sign-in ---------- */
+  let ready;
+  const signedIn = new Promise(r => (ready = r));
+  function signInScreen() {
+    const w = document.createElement('div');
+    w.id = 'sbLogin';
+    w.innerHTML = `<style>
+      #sbLogin{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#0b4f5c;font:16px/1.4 Barlow,system-ui,sans-serif;padding:24px}
+      #sbLogin form{background:#fff;color:#0f1e22;border-radius:14px;padding:26px 22px;width:min(360px,100%);box-shadow:0 10px 40px rgb(0 0 0/.3)}
+      #sbLogin h1{font:700 24px/1.1 'Barlow Condensed',system-ui,sans-serif;margin:0 0 4px}
+      #sbLogin p{margin:0 0 18px;color:#566a6e;font-size:14px}
+      #sbLogin label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+      #sbLogin input{width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border:1px solid #c9d4d6;border-radius:9px}
+      #sbLogin button{margin-top:18px;width:100%;font:600 16px Barlow,system-ui,sans-serif;padding:12px;border:0;border-radius:9px;background:#c8321f;color:#fff}
+      #sbLogin .err{color:#c8321f;font-size:14px;min-height:20px;margin-top:10px}
+    </style>
+    <form autocomplete="on">
+      <h1>S/Y Starfall</h1><p>Sign in to open the ship's apps.</p>
+      <label for="sbE">Email</label><input id="sbE" type="email" autocomplete="username" required>
+      <label for="sbP">Password</label><input id="sbP" type="password" autocomplete="current-password" required>
+      <button type="submit">Sign in</button><div class="err" id="sbErr"></div>
+    </form>`;
+    document.body.appendChild(w);
+    w.querySelector('form').onsubmit = async ev => {
+      ev.preventDefault();
+      const b = w.querySelector('button'); b.disabled = true; b.textContent = 'Signing in…';
+      const { error } = await sb.auth.signInWithPassword({ email: w.querySelector('#sbE').value.trim(), password: w.querySelector('#sbP').value });
+      if (error) { w.querySelector('#sbErr').textContent = 'Could not sign in: ' + error.message; b.disabled = false; b.textContent = 'Sign in'; return; }
+      w.remove(); ready();
+    };
+  }
+  sb.auth.getSession().then(({ data }) => {
+    if (data.session) ready();
+    else if (document.body) signInScreen();
+    else addEventListener('DOMContentLoaded', signInScreen);
+  });
+  window.SB.signOut = async () => { await sb.auth.signOut(); location.reload(); };
+
+  /* ---------- files (photos, documents) ---------- */
+  const CK = 'sbUrls_v1', DAY = 864e5, LIFE = 30 * DAY;
+  let cache = {};
+  try { cache = JSON.parse(localStorage.getItem(CK) || '{}'); } catch {}
+  const now = () => Date.now();
+  const pending = new Set(); let tmr = null;
+  const PIX = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  async function flush() {
+    tmr = null;
+    const ids = [...pending]; pending.clear();
+    for (let i = 0; i < ids.length; i += 200) {
+      const part = ids.slice(i, i + 200);
+      const { data, error } = await sb.storage.from(BUCKET).createSignedUrls(part, LIFE / 1000);
+      if (error) { console.error('files', error); continue; }
+      data.forEach(d => { if (d.signedUrl) cache[d.path] = { u: d.signedUrl, x: now() + LIFE }; });
+    }
+    try { localStorage.setItem(CK, JSON.stringify(cache)); } catch {}
+    if (typeof window.render === 'function') try { window.render(); } catch {}
+    document.querySelectorAll('img[data-sbid]').forEach(im => { const c = cache[im.dataset.sbid]; if (c) im.src = c.u; });
+  }
+  window.SB.url = id => {
+    const c = cache[id];
+    if (c && c.x - now() > 3 * DAY) return c.u;
+    pending.add(id); if (!tmr) tmr = setTimeout(flush, 30);
+    return c ? c.u : PIX;
+  };
+  window.SB.urlAsync = async id => { window.SB.url(id); if (tmr) { clearTimeout(tmr); await flush(); } return cache[id]?.u; };
+  window.SB.warm = ids => ids.forEach(id => window.SB.url(id));
+
+  async function shrink(file) {
+    if (!/^image\/(jpeg|png|heic|heif|webp)/i.test(file.type)) return file;
+    try {
+      const bm = await createImageBitmap(file);
+      const k = Math.min(1, 2000 / Math.max(bm.width, bm.height));
+      if (k === 1 && file.size < 900e3) return file;
+      const c = document.createElement('canvas'); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
+      c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
+      const out = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+      return out && out.size < file.size ? out : file;
+    } catch { return file; }
+  }
+  const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const assets = {
+    async upload(file) {
+      const body = await shrink(file), id = newId();
+      const { error } = await sb.storage.from(BUCKET).upload(id, body, { contentType: body.type || file.type || 'application/octet-stream', upsert: false });
+      if (error) throw error;
+      return { id };
+    }
+  };
+
+  /* ---------- records ---------- */
+  const listeners = {};
+  const table = c => PREFIX + c;
+  const snapDoc = (id, data) => ({ id, exists: data != null, data: () => (data == null ? undefined : JSON.parse(JSON.stringify(data))) });
+  async function readAll(c, limit) {
+    let rows = [], from = 0; const step = 1000, max = limit || 100000;
+    for (;;) {
+      const { data, error } = await sb.from(table(c)).select('id,data').range(from, Math.min(from + step, max) - 1);
+      if (error) throw error;
+      rows = rows.concat(data);
+      if (data.length < step || rows.length >= max) break;
+      from += step;
+    }
+    return rows;
+  }
+  function changed(c) { (listeners[c] || []).forEach(f => f()); }
+  function docRef(c, id) {
+    return {
+      id,
+      async get() {
+        const { data, error } = await sb.from(table(c)).select('data').eq('id', id).maybeSingle();
+        if (error) throw error;
+        return snapDoc(id, data ? data.data : null);
+      },
+      async set(d) {
+        const { error } = await sb.from(table(c)).upsert({ id, data: d, updated_at: new Date().toISOString() });
+        if (error) throw error; changed(c);
+      },
+      async update(patch) {
+        const cur = await this.get();
+        if (!cur.exists) throw Object.assign(new Error('Record not found'), { code: 'not-found' });
+        await this.set({ ...cur.data(), ...patch });
+      },
+      async delete() {
+        const { error } = await sb.from(table(c)).delete().eq('id', id);
+        if (error) throw error; changed(c);
+      }
+    };
+  }
+  function query(c, limit) {
+    const q = {
+      limit: n => query(c, n),
+      doc: id => docRef(c, id || newId()),
+      async get() { const rows = await readAll(c, limit); return { docs: rows.map(r => snapDoc(r.id, r.data)), metadata: { fromCache: false } }; },
+      onSnapshot(cb, fail) {
+        let live = true, busy = false, again = false;
+        const run = async () => {
+          if (!live) return; if (busy) { again = true; return; } busy = true;
+          try { cb(await q.get()); } catch (e) { e.code = e.code || 'offline'; fail && fail(e); }
+          busy = false; if (again) { again = false; run(); }
+        };
+        (listeners[c] = listeners[c] || []).push(run);
+        const vis = () => { if (document.visibilityState === 'visible') run(); };
+        document.addEventListener('visibilitychange', vis);
+        const iv = setInterval(() => { if (document.visibilityState === 'visible') run(); }, 30000);
+        run();
+        return () => { live = false; clearInterval(iv); document.removeEventListener('visibilitychange', vis); listeners[c] = listeners[c].filter(f => f !== run); };
+      }
+    };
+    return q;
+  }
+  const db = { collection: c => query(c) };
+
+  const downloads = {
+    async save({ filename, mimeType, data }) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: mimeType || 'application/octet-stream' }));
+      a.download = filename; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    }
+  };
+  const user = { canEdit: async () => true };
+
+  window.claude = {
+    async use(name) {
+      await signedIn;
+      return { db, assets, downloads, user }[name] || null;
+    }
+  };
+})();
