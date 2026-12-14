@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="app-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Invoices">
+<meta name="theme-color" content="#123b4a">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../shared/sb.js?v=2" data-prefix="inv_"></script>
+<title>Invoice Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working money desk – calm, exact, newspaper-graphics clear
+   IDEA: the ship's accounts ledger, open on the chart table
+   PICTURE: the live list of what needs action, first thing under the figures
+   COLOUR and TYPE: sky band #4fb3e8, ink #10223a, white, orange #ff7a1a only for overdue/recover; Outfit + Inter
+   LAYOUT: colour band with title + figures; tabs; full-width action lists */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mut:light-dark(#5a6b80,#93a6bd);--line:light-dark(#dfe7ef,#1f3349);--sky:light-dark(#4fb3e8,#14476a);--skyink:light-dark(#0b2238,#eaf6ff);--card:light-dark(#f5f9fc,#102235);--or:#ff7a1a;--ok:light-dark(#1d7a46,#5fd08f);--warn:light-dark(#b45309,#f5a65b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.fig b{font-family:Outfit,Inter,sans-serif}
+button,select,input{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+.btn:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* roomier drop-down arrows everywhere (dialogs, forms, tables) */
+dialog select,form select,td select:not(.pill),label select{appearance:none;-webkit-appearance:none;padding:0 44px 0 14px;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5' fill='none' stroke='%238496ab' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 16px center/12px 8px,var(--bg)}
+td select:not(.pill){background-position:right 12px center;padding-right:36px}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--sky);color:var(--skyink);padding:clamp(20px,3vw,36px) max(4vw,16px) 22px}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between}
+h1{margin:0;font-size:clamp(30px,4vw,44px);line-height:1.05;font-weight:700;text-wrap:balance}
+.sub{margin:4px 0 0;font-size:14px;opacity:.85}
+.hb{display:flex;flex-wrap:wrap;gap:8px}
+.hb .btn,.hb a.btn{background:#ffffff26;border-color:#ffffff66;color:inherit;text-decoration:none;display:inline-flex;align-items:center}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:20px}
+.fig{display:flex;flex-direction:column;justify-content:center;background:#ffffff4d;border-radius:12px;padding:12px 14px}
+.fig span{display:block;font-size:13px;opacity:.85}
+.fig b{display:block;font-size:clamp(24px,3vw,32px);line-height:1.15;font-weight:600;letter-spacing:.01em;font-variant-ligatures:none;font-feature-settings:'liga' 0,'clig' 0}
+.fig small{display:block;font-size:13px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fig.hot b{color:light-dark(#b8380a,#ffb27a)}
+.own{max-width:960px;margin:0 auto}.own h2{font-size:28px;margin:4px 0 8px}.own h3{font-size:19px;margin:26px 0 8px}.own p{max-width:75ch}
+.ohero{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:16px 0 6px}.ohero div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.ohero span{display:block;font-size:13px;color:var(--mut)}.ohero b{display:block;font-family:Outfit,Inter,sans-serif;font-size:22px;margin-top:2px;white-space:nowrap}
+.own table{width:100%;border-collapse:collapse}.own th,.own td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}.own th{font-size:13px;color:var(--mut);font-weight:600}.own .n{text-align:right;white-space:nowrap}
+.figpair{display:grid;grid-template-rows:1fr 1fr;gap:3px;min-width:0}
+.figpair .fig{padding:6px 14px;min-width:0;display:flex;flex-direction:column;justify-content:center;background:#ffffff4d}
+.figpair .fig:first-child{border-radius:12px 12px 4px 4px}.figpair .fig:last-child{border-radius:4px 4px 12px 12px}
+.figpair .fig span{font-size:12px}
+.figpair .fig b{font-size:clamp(15px,1.6vw,20px);line-height:1.2;white-space:nowrap}
+.figpair .fig small{display:none}
+.fig.ver b{color:light-dark(#8a5a00,#ffd77a)}
+</style><style>
+nav{display:flex;gap:4px;padding:0 max(4vw,16px);border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:0;background:var(--bg);z-index:2}
+nav a{padding:12px 14px;min-height:44px;color:var(--mut);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
+nav a[aria-current]{color:var(--ink);border-color:var(--sky)}
+main{padding:20px max(4vw,16px) 60px;max-width:1240px;margin:0 auto}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.bar input,.bar select{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.bar input{flex:1 1 260px}
+.bar select{appearance:none;-webkit-appearance:none;min-width:220px;padding:0 44px 0 16px;font-weight:500;cursor:pointer;box-shadow:0 1px 2px #10223a14;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5' fill='none' stroke='%238496ab' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 16px center/12px 8px,var(--bg);transition:border-color .15s}
+.bar select:hover{border-color:var(--sky)}
+.bar .btn{min-width:110px}
+.note{color:var(--mut);font-size:14px;margin:0 0 12px}
+.empty{padding:28px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.id{font-size:13px;color:var(--mut);white-space:nowrap}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--card);white-space:nowrap}
+.tag.od{background:#ff7a1a22;color:var(--warn)}.tag.pd{color:var(--ok)}.tag.HIGH{background:#ff7a1a22;color:var(--warn)}
+td select{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 6px}
+select.pill{appearance:none;-webkit-appearance:none;min-height:36px;padding:0 34px 0 30px;border-radius:999px;border:1px solid var(--pc);font-size:14px;font-weight:600;line-height:1;cursor:pointer;color:var(--pi);background:radial-gradient(circle at 16px 50%,var(--c) 0 4px,transparent 4.6px),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5' fill='none' stroke='%238496ab' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 13px center/11px 8px,var(--pb);box-shadow:0 1px 2px #10223a14;transition:border-color .15s,box-shadow .15s,filter .15s}
+select.pill:hover{border-color:var(--c);box-shadow:0 2px 6px #10223a22}
+select.pill:disabled{opacity:.6;cursor:progress}
+select.pill option{color:var(--ink);background:var(--bg);font-weight:500}
+select.pill{--c:#8496ab;--pb:light-dark(#eef2f6,#1a2b3e);--pi:var(--ink);--pc:light-dark(#d5dee8,#2a3e55)}
+select.pill[data-v=Open]{--c:#e8600a;--pb:light-dark(#fff1e6,#3a2312);--pi:light-dark(#9a3d00,#ffb27a);--pc:light-dark(#ffd3b0,#5a3417)}
+select.pill[data-v='In progress'],select.pill[data-v=Approved]{--c:#1f86c9;--pb:light-dark(#e3f3fc,#10324d);--pi:light-dark(#0b4f7d,#9ed8f8);--pc:light-dark(#b9e0f6,#1d4d70)}
+select.pill[data-v=Scheduled]{--c:#7c5cd6;--pb:light-dark(#efeafd,#2a2148);--pi:light-dark(#4b2fa8,#c7b6ff);--pc:light-dark(#d6cbf7,#43356f)}
+select.pill[data-v=Disputed]{--c:#d33a2c;--pb:light-dark(#fdeaea,#3d1717);--pi:light-dark(#a32016,#ff9c92);--pc:light-dark(#f6c4bf,#632420)}
+select.pill[data-v=Resolved],select.pill[data-v=Paid]{--c:#1d9a57;--pb:light-dark(#e5f5ec,#0f3322);--pi:light-dark(#14613a,#7fe0a8);--pc:light-dark(#bfe6cf,#1f5537)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.acts .btn{min-height:40px;padding:0 12px;font-size:14px}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cards{display:grid;gap:12px}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--card)}
+.card h3{margin:0 0 4px;font:600 17px/1.3 Outfit,Inter,sans-serif;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.card p{margin:6px 0;font-size:15px;overflow-wrap:anywhere}
+.card details .id{white-space:normal;overflow-wrap:anywhere;padding-top:6px;border-top:1px dashed var(--line)}
+.card details summary{cursor:pointer;color:var(--mut);font-size:14px}
+.card .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:8px}
+.amt{font-weight:600;white-space:nowrap}
+.sh{margin:26px 0 4px;font:600 19px/1.3 Outfit,Inter,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tag.ex{background:light-dark(#e5f5ec,#0f3322);color:var(--ok)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<style>
+dialog{border:0;border-radius:14px;padding:0;max-width:min(460px,94vw);width:100%;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0b172699}
+dialog form{padding:0;display:block}
+dialog h2{margin:0;font-size:22px;line-height:1.2}
+dialog label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+dialog input,dialog select{min-height:44px;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+dialog .acts{justify-content:flex-end;margin-top:4px}
+dialog#det{max-width:min(780px,96vw)}
+dialog .dh{position:sticky;top:0;background:var(--bg);padding:18px 20px 12px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:flex-start;justify-content:space-between;z-index:1}
+dialog .dh h2{margin:0;font-size:22px;line-height:1.2}
+dialog .dh p{margin:2px 0 0;color:var(--mut);font-size:14px}
+dialog .db{padding:16px 20px 22px;display:grid;gap:18px}
+dialog h4{margin:0 0 6px;font:600 13px Inter,sans-serif;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+#det dl{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 18px}
+#det dt{font-size:13px;color:var(--mut)}#det dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+#det .big{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#det .big div{background:var(--card);border-radius:10px;padding:10px 12px}#det .big span{display:block;font-size:13px;color:var(--mut)}#det .big b{font:600 20px Outfit,Inter,sans-serif;font-variant-ligatures:none}
+#det .box{background:var(--card);border-radius:10px;padding:10px 12px;font-size:15px;overflow-wrap:anywhere}
+#det .file{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#det .file code{flex:1 1 260px;font-size:13px;color:var(--mut);overflow-wrap:anywhere}
+#det table{font-size:14px}
+.alert{display:inline-block;margin:0 6px 6px 0;padding:4px 10px;border-radius:99px;font-size:14px;font-weight:600;background:var(--card)}
+.alert.w{background:#ff7a1a22;color:var(--warn)}.alert.ok{color:var(--ok)}
+.tag.vC{background:light-dark(#e3f5ea,#123323);color:light-dark(#1d7a46,#5fd08f);font-size:11px;margin-top:4px;display:inline-block}
+.tag.vV{background:light-dark(#fff3e0,#3a2a12);color:light-dark(#b45309,#f5a65b);font-size:11px;margin-top:4px;display:inline-block}
+.lnk.more{color:light-dark(#1b7fb8,#6cc4f0);text-decoration:none;font-size:.85em;font-weight:600;white-space:nowrap;margin-left:2px}
+.lnk{background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;text-align:start}
+.lnk:hover{text-decoration-color:var(--sky)}
+@media(max-width:600px){#det .big{grid-template-columns:1fr}}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;max-width:92vw;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+#toast.on{opacity:1}
+dialog#pd,dialog#fd,dialog#ld{max-width:min(640px,96vw)}
+.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px 14px}
+.fg .wide{grid-column:1/-1}
+dialog textarea{font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;font-family:inherit}
+dialog input:invalid{border-color:var(--warn)}
+.chk{display:flex!important;align-items:center;gap:8px;color:var(--ink)!important;font-size:15px!important}
+.chk input{min-height:auto;width:20px;height:20px}
+.warnmsg{margin:0;padding:10px 12px;border-radius:10px;background:#ff7a1a22;color:var(--warn);font-weight:600;font-size:14px}
+.sec{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px}
+.sec h4{margin:0!important}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--card)}
+.btn.sm{min-height:36px;padding:0 10px;font-size:14px}
+#report{display:none}
+/* desktop layout: side navigation, full-width tables */
+th{position:sticky;top:0;background:var(--bg);z-index:1}
+.robar{margin:0 0 14px;padding:10px 14px;border-radius:10px;background:#ff7a1a22;color:var(--warn);font-weight:600;font-size:14px}
+.cfigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:6px 0 18px}
+.cfigs div{background:var(--card);border-radius:12px;padding:12px 14px;border:1px solid var(--line)}
+.cfigs span{display:block;font-size:13px;color:var(--mut)}
+.cfigs b{display:block;font:600 22px/1.2 Outfit,Inter,sans-serif;font-variant-ligatures:none}
+.cfigs small{display:block;font-size:12px;color:var(--mut)}
+.cfigs .hot{border-color:#ff7a1a66}.cfigs .hot b{color:light-dark(#b8380a,#ffb27a)}
+.cinfo{margin:0 0 6px;color:var(--mut);font-size:14px}
+td.muted{color:var(--mut);font-size:13px}
+select.pill[data-v=Estimate],select.pill[data-v='To decide']{--c:#d99a00;--pb:light-dark(#fff6dc,#3a2e0f);--pi:light-dark(#7a5600,#ffd77a);--pc:light-dark(#f3dc9c,#5a4716)}
+select.pill[data-v='Quote received'],select.pill[data-v='Sent to insurer']{--c:#1f86c9;--pb:light-dark(#e3f3fc,#10324d);--pi:light-dark(#0b4f7d,#9ed8f8);--pc:light-dark(#b9e0f6,#1d4d70)}
+select.pill[data-v='Approved by insurer'],select.pill[data-v=Accepted],select.pill[data-v=Invoiced]{--c:#1d9a57;--pb:light-dark(#e5f5ec,#0f3322);--pi:light-dark(#14613a,#7fe0a8);--pc:light-dark(#bfe6cf,#1f5537)}
+select.pill[data-v=Declined]{--c:#d33a2c;--pb:light-dark(#fdeaea,#3d1717);--pi:light-dark(#a32016,#ff9c92);--pc:light-dark(#f6c4bf,#632420)}
+dialog#qd{max-width:min(720px,96vw)}
+.setf{display:grid;gap:14px;max-width:1100px}.setf fieldset{border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px;margin:0}.setf legend{font:600 14px Outfit,Inter,sans-serif;padding:0 6px}
+.setf label{display:grid;gap:4px;font-size:13px;color:var(--mut)}.setf input{min-height:40px;font-size:15px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+fieldset.claim{border:1px solid var(--line);border-radius:10px;padding:10px 12px 12px;margin:0}
+fieldset.claim legend{font-size:13px;color:var(--mut);font-weight:600;padding:0 6px}
+@media(min-width:1100px){
+  body{display:grid;grid-template-columns:210px minmax(0,1fr);grid-template-rows:auto 1fr;min-height:100vh}
+  header{grid-column:1/-1;padding:18px 28px 16px}
+  h1{font-size:30px}
+  .figs{grid-template-columns:repeat(6,minmax(0,1fr));margin-top:14px}
+  .fig b{font-size:24px}
+  nav#tabs{flex-direction:column;gap:2px;border-bottom:0;border-right:1px solid var(--line);padding:16px 10px;position:sticky;top:0;height:100vh;overflow:auto;align-self:start}
+  nav#tabs a{border:0;border-radius:10px;padding:10px 14px;min-height:0;transition:background .15s,color .15s}
+  nav#tabs a:hover{background:light-dark(#eef3f8,#1a2b3e);color:var(--ink)}
+  nav#tabs a[aria-current]{background:light-dark(#e3f1fb,#10324d);color:light-dark(#0b4f7d,#9ed8f8);font-weight:700;box-shadow:none}
+  nav#tabs a:focus{outline:none}
+  nav#tabs a:focus-visible{outline:2px solid var(--sky);outline-offset:1px}
+  main{max-width:none;margin:0;padding:22px 30px 60px}
+  table{font-size:14px}td{padding:8px 8px}
+  .bar input,.bar select,.btn{min-height:38px}
+  dialog#det{max-width:min(980px,96vw)}
+  #det .fg,.fg{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+}
+
+@media print{
+  @page{size:A4 landscape;margin:14mm}
+  html,body{display:block!important;height:auto!important;min-height:0!important;overflow:visible!important;background:#fff!important}
+  body>*:not(#report){display:none!important}
+  #report{display:block!important;overflow:visible;height:auto;color:#000;font:10.5pt/1.35 Avenir,'Avenir Next',Helvetica,Arial,sans-serif}
+  #report h1{font:800 20pt Avenir,'Avenir Next',Helvetica,Arial,sans-serif;margin:0 0 2pt}
+  #report .rsub{color:#444;margin:0 0 10pt}
+  #report .rfig{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8pt;margin:0 0 12pt;break-inside:avoid}
+  #report .rfig.r3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #report .rfig div{min-width:0;border:1px solid #bbb;border-radius:6pt;padding:6pt 9pt;font-size:8.5pt;color:#555;line-height:1.35}
+  #report .rfig span{display:block;font-size:8.5pt;color:#555;margin-bottom:2pt}
+  #report .rfig b{display:block;font-size:13pt;color:#111;font-variant-numeric:tabular-nums;margin-bottom:1pt}
+  #report h2{font:700 13pt Avenir,'Avenir Next',Helvetica,Arial,sans-serif;margin:14pt 0 4pt;break-after:avoid}
+  #report table{width:100%;border-collapse:collapse;font-size:9pt}
+  #report th{text-align:left;border-bottom:1.5px solid #000;padding:3pt 4pt;font-weight:600}
+  #report td{border-bottom:1px solid #ccc;padding:3pt 4pt;vertical-align:top}
+  #report tr{break-inside:avoid}#report .n{text-align:right;white-space:nowrap}
+  #report tfoot td{font-weight:700;border-top:1.5px solid #000;border-bottom:0}
+  #report .rfoot{margin-top:12pt;font-size:8pt;color:#666}
+}
+</style>
+<header>
+  <div class="top">
+    <div><h1><span id="vtitle"></span>Invoice Tracker</h1><p class="sub" id="vline"></p><p class="sub" id="sync">Opening the invoice database…</p></div>
+    <div class="hb">
+      <button class="btn" id="newInv" type="button">+ New invoice</button>
+      <button class="btn" id="newQuo" type="button">+ New quote</button>
+      <button class="btn" id="pdfBtn" type="button">PDF report</button>
+      <button class="btn" id="impBtn" type="button" hidden>Refresh from Sheet</button>
+    </div>
+  </div>
+  <div class="figs" id="figs">
+    <div class="fig"><span>To pay</span><b id="f1">–</b><small id="f1s">&nbsp;</small></div>
+    <div class="fig hot"><span>Overdue</span><b id="f2">–</b><small id="f2s">&nbsp;</small></div>
+    <div class="figpair" style="cursor:pointer" title="See what is owed back" onclick="location.hash='#checks'"><div class="fig hot"><span id="f3l">To recover ›</span><b id="f3">–</b><small id="f3s">&nbsp;</small></div><div class="fig ver"><span id="f3vl">To verify ›</span><b id="f3v">–</b><small id="f3vs">&nbsp;</small></div></div>
+    <div class="fig" style="cursor:pointer" title="See the flagged items" onclick="location.hash='#checks'"><span>Double-payment checks</span><b id="f4">–</b><small id="f4s">&nbsp;</small></div>
+    <div class="fig"><span>Open findings</span><b id="f5">–</b><small id="f5s">&nbsp;</small></div>
+    <div class="fig" style="cursor:pointer" title="Open the collision claim" onclick="location.hash='#claim'"><span>Collision claim · expected</span><b id="f6">–</b><small id="f6s">&nbsp;</small></div>
+  </div>
+</header>
+<nav id="tabs">
+  <a href="#to-pay">To Pay</a>
+  <a href="#findings">Findings</a>
+  <a href="#invoices">All Invoices</a>
+  <a href="#claim">Collision Claim</a>
+  <a href="#quotes">Quotes</a>
+  <a href="#payments">Payments</a>
+  <a href="#ledger">Bank Ledger</a>
+  <a href="#suppliers">Suppliers</a>
+  <a href="#owner">Owner View</a>
+  <a href="#settings">Settings</a>
+</nav>
+<main>
+  <p class="robar" id="ro" hidden>This window is view-only, so editing is switched off here. Open the tracker from your Claude account (or the installed Mac app) signed in as its owner to add or change invoices, payments, quotes and findings.</p>
+  <section id="v-owner" hidden><div class="own" id="own"></div></section>
+  <section id="v-setup" hidden>
+    <h2 style="margin:0 0 8px" id="impH">Set up the invoice database</h2>
+    <p id="impP">The invoice database is empty. The old Invoice Control Tracker sheet was deleted on 10/12/2026, so restore from the latest backup instead: send Claude the file “… - Starfall - Invoice Tracker backup.json” from iCloud Drive › Starfall › 04 Finance › Invoices › Tracker backups, with this app's link, and Claude writes every record back.</p>
+    <div class="bar"><button class="btn pri" id="impGo" type="button" hidden>Import from the Sheet</button><button class="btn" id="impBack" type="button" hidden>Cancel</button></div>
+    <p class="note" id="impMsg"></p>
+  </section>
+  <section id="v-to-pay">
+    <p class="note">Every invoice not marked Paid, most overdue first. Click a supplier to open and edit the invoice.</p>
+    <div class="scroll"><table class="stack" id="tPay"><thead><tr><th>Supplier</th><th>Invoice</th><th class="n">Balance €</th><th class="n">Billed</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="empty" id="ePay" hidden>Nothing to pay – every invoice is marked Paid.</div>
+  </section>
+  <section id="v-quotes" hidden>
+    <h3 class="sh" style="margin-top:0">Quotes <span class="tag" id="oqT"></span></h3>
+    <p class="note">Quotes and estimates that are not part of the collision claim (for example the new cradles). Click a row to edit it; set "Collision claim" to Yes in the editor to move a quote into the claim.</p>
+    <div class="bar"><button class="btn" id="newQuo3" type="button">+ New quote</button></div>
+    <div class="scroll"><table class="stack" id="tOq"><thead><tr><th>#</th><th>Date</th><th>Supplier</th><th>Scope</th><th>Status</th><th class="n">Quoted €</th><th class="n">Invoiced €</th><th class="n">Still to come €</th><th>Invoices</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+  </section>
+  <section id="v-claim" hidden>
+    <h2 style="margin:0 0 4px;font-size:24px">Collision claim · MV Maersk Cyprus · 30/10/2026</h2>
+    <p class="cinfo">Insurer: Pantaenius · Insurer's surveyor: MCS Marine Claims Service (Javier Caparroso) · Manager: Pegaso (Giulio Verrina). Every invoice and quote for the incident, in one place. Mark an invoice as part of the claim from its editor.</p>
+    <div class="cfigs" id="cfigs"></div>
+    <h3 class="sh">Invoices <span class="tag" id="ciT"></span></h3>
+    <p class="note">Owner-paid invoices for the incident. Click a row to edit it – including what was claimed from and recovered from Pantaenius, and whether Pantaenius pays the supplier directly.</p>
+    <div class="scroll"><table class="stack" id="tCi"><thead><tr><th>ID</th><th>Date</th><th>Supplier</th><th>What it was for</th><th class="n">Amount €</th><th class="n">Balance €</th><th>Status</th><th>Paid by</th><th class="n">Claimed €</th><th class="n">Recovered €</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+    <h3 class="sh">Quotes and estimates <span class="tag" id="cqT"></span></h3>
+    <p class="note">Work quoted but not yet (fully) invoiced. "Already invoiced" comes from the invoices linked to each quote, so nothing is counted twice. Alternatives and items still to decide are left out of the totals.</p>
+    <div class="bar"><button class="btn" id="newQuo2" type="button">+ New quote</button><select id="qFilt" aria-label="Show quotes"><option value="">All quotes</option><option value="live">Counted in the totals</option><option value="off">Alternatives, to decide, declined</option></select></div>
+    <div class="scroll"><table class="stack" id="tCq"><thead><tr><th>#</th><th>Date</th><th>Supplier</th><th>Scope</th><th>Status</th><th class="n">Quoted €</th><th class="n">Already invoiced €</th><th class="n">Still to come €</th><th>Linked invoices</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+  </section>
+  <section id="v-findings" hidden>
+    <div class="bar"><select id="fFilt" aria-label="Show findings"><option value="open">Open and in progress</option><option value="res">Resolved</option><option value="all">All</option></select><button class="btn" id="newFind" type="button">+ New finding</button></div>
+    <div class="cards" id="cFind"></div>
+  </section>
+  <section id="v-invoices" hidden>
+    <div class="bar"><input id="q" type="search" placeholder="Search supplier, invoice no., SF-ID or amount" aria-label="Search invoices"><select id="sFilt" aria-label="Status"><option value="">All statuses</option><option>Received</option><option>Approved</option><option>Scheduled</option><option>Paid</option><option>Disputed</option></select></div>
+    <p class="note" id="qn"></p>
+    <div class="scroll"><table class="stack" id="tAll"><thead><tr><th>ID</th><th>Date</th><th>Supplier</th><th>Invoice</th><th class="n">Billed</th><th class="n">€</th><th class="n">Balance €</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+    <div class="bar" style="margin-top:12px"><button class="btn" id="more" hidden>Show more</button></div>
+  </section>
+  <section id="v-payments" hidden>
+    <div class="bar"><input id="pq" type="search" placeholder="Search supplier, SF-ID, reference or amount" aria-label="Search payments"><select id="pFilt" aria-label="Proof"><option value="">All proof levels</option><option>✓ Bank</option><option>✓ Confirmed</option><option>Instructed</option><option>Assumed</option><option value="flag">⚠ Flagged only</option></select></div>
+    <p class="note" id="pn"></p>
+    <div class="scroll"><table class="stack" id="tPm"><thead><tr><th>Date</th><th>Supplier</th><th>Invoice</th><th class="n">Amount €</th><th>Proof</th><th>Reference</th><th>Check</th></tr></thead><tbody></tbody></table></div>
+    <div class="bar" style="margin-top:12px"><button class="btn" id="pmore" hidden>Show more</button></div>
+  </section>
+  <section id="v-ledger" hidden>
+    <div class="bar"><input id="lq" type="search" placeholder="Search payee, amount, SF-ID or reference" aria-label="Search bank ledger"><select id="lFilt" aria-label="Match"><option value="">All bank lines</option><option value="warn">⚠ needing attention</option><option>✓ Matched</option><option>Awaiting release</option><option>— Not an invoice</option></select><button class="btn" id="newLed" type="button">+ New bank line</button></div>
+    <p class="note" id="ln"></p>
+    <div class="scroll"><table class="stack" id="tLed"><thead><tr><th>Bank date</th><th>Payee</th><th>Type</th><th class="n">Amount</th><th>Match</th><th>Invoices</th><th>Repeat check</th></tr></thead><tbody></tbody></table></div>
+    <div class="bar" style="margin-top:12px"><button class="btn" id="lmore" hidden>Show more</button></div>
+  </section>
+  <section id="v-checks" hidden>
+    <h2 style="margin:0 0 6px;font-size:24px">Double payments &amp; money to recover</h2>
+    <h3 class="sh">1 · Money owed back to you <span id="mrT" class="tag"></span></h3>
+    <p class="note">Open findings about double payments, overpayments and refunds due. Click one to edit it.</p>
+    <div class="scroll"><table class="stack" id="tMr"><thead><tr><th>#</th><th>Supplier</th><th class="n">Amount</th><th>Priority</th><th>Status</th><th>Next action</th></tr></thead><tbody></tbody></table></div>
+    <h3 class="sh">2 · Bank ledger flags</h3>
+    <p class="note">Bank lines marked double payment or overpaid, or the same payee and amount within 60 days.</p>
+    <div class="scroll"><table class="stack" id="tLg"><thead><tr><th>Flag</th><th>Payee</th><th>Bank date</th><th class="n">Amount</th><th>Invoices</th><th>Finding</th></tr></thead><tbody></tbody></table></div>
+    <h3 class="sh">3 · Automatic checks on invoices and payment lines</h3>
+    <div class="bar"><select id="cFilt" aria-label="Show checks"><option value="">All flagged</option><option value="w">⚠ flags only</option><option value="c">Check items only</option></select></div>
+    <p class="note" id="cn"></p>
+    <div class="scroll"><table class="stack" id="tChk"><thead><tr><th>Flag</th><th>Supplier</th><th>Invoice / reference</th><th>Date</th><th class="n">Amount</th><th class="n">Balance €</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <section id="v-settings" hidden>
+    <h2 style="margin:0 0 4px;font-size:24px">Settings</h2>
+    <p class="note">The vessel, the people and the places this tracker works for. They head the app, its reports and its exports, and the daily task reads them.</p>
+    <form id="setF" class="setf">
+      <fieldset><legend>Vessel</legend><div class="fg">
+        <label>Vessel name<input name="vessel"></label><label>Prefix<input name="prefix" placeholder="S/Y"></label><label>Model / builder<input name="model"></label>
+        <label>Flag<input name="flag"></label><label>Official no.<input name="officialNo"></label><label>IMO<input name="imo"></label><label>MMSI<input name="mmsi"></label><label>Call sign<input name="callSign"></label><label>Length (m)<input name="length"></label><label>Class society<input name="classSoc"></label><label>Hull &amp; machinery insurer<input name="insurer"></label>
+      </div></fieldset>
+      <fieldset><legend>Owner and management</legend><div class="fg">
+        <label class="wide">Owning company<input name="owner"></label><label>Company address<input name="ownerAddr"></label><label>Company VAT no.<input name="ownerVat"></label>
+        <label>Owner / approver<input name="approver"></label><label>Approver email<input name="approverEmail" type="email"></label><label>Approver's PA email<input name="paEmail" type="email"></label>
+        <label>Management company<input name="manager"></label><label>Manager contact<input name="managerContact"></label>
+        <label>Administrator (payments)<input name="admin"></label><label class="wide">Administrator email(s)<input name="adminEmails" placeholder="name@vistra.com, …"></label>
+      </div></fieldset>
+      <fieldset><legend>Captain and crew</legend><div class="fg">
+        <label>Captain<input name="captain"></label><label>Captain email<input name="captainEmail" type="email"></label><label>Captain phone<input name="captainPhone"></label>
+      </div></fieldset>
+      <fieldset><legend>Location and season</legend><div class="fg">
+        <label class="wide">Current location<input name="location"></label><label>Yard / marina<input name="yard"></label><label>Season / status<input name="season" placeholder="Winter refit 2026/27"></label>
+      </div></fieldset>
+      <div class="acts"><button class="btn pri" type="submit" id="setSave">Save settings</button><span class="note" id="setMsg" style="margin:0"></span></div>
+    </form>
+  </section>
+  <section id="v-suppliers" hidden>
+    <div class="bar"><input id="sq" type="search" placeholder="Search suppliers" aria-label="Search suppliers"><select id="sSort" aria-label="Sort suppliers"><option value="owed">Most owed first</option><option value="inv">Most invoiced first</option><option value="name">A–Z</option></select></div>
+    <p class="note" id="sn"></p>
+    <div class="scroll"><table class="stack" id="tSup"><thead><tr><th>Supplier</th><th class="n">Invoices</th><th class="n">Invoiced €</th><th class="n">Paid €</th><th class="n">Still owed €</th><th>Overdue</th><th class="n">Credit held €</th><th>Open findings</th><th></th></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+
+<dialog id="det" aria-labelledby="detT"><form method="dialog" id="detF">
+  <div class="dh"><div><h2 id="detT"></h2><p id="detS"></p></div><button class="btn" value="x" formnovalidate>Close</button></div>
+  <div class="db" id="detB"></div>
+</form></dialog>
+<dialog id="pd" aria-labelledby="pdT"><form method="dialog" id="pdF">
+  <div class="dh"><div><h2 id="pdT">Payment</h2><p id="pdS"></p></div><button class="btn" value="x" formnovalidate>Close</button></div>
+  <div class="db">
+    <div class="fg">
+      <label>Payment date<input type="date" name="date" required></label>
+      <label>Amount €<input type="number" step="0.01" name="amt" required></label>
+      <label>Proof<select name="proof"><option>✓ Bank</option><option>✓ Confirmed</option><option>Instructed</option><option>Assumed</option></select></label>
+      <label>Reference<input name="ref" placeholder="Corpay deal, Vistra PoP…"></label>
+      <label>Invoice ID<input name="inv" required pattern="SF-\d{4}"></label>
+      <label class="wide">Note<input name="note"></label>
+    </div>
+    <label class="chk" id="pdPaid"><input type="checkbox" name="paid"> Set the invoice to Paid when the balance reaches zero</label>
+    <p class="warnmsg" id="pdW" hidden></p>
+    <div class="acts"><button class="btn pri" value="save">Save payment</button><button class="btn" value="del" id="pdDel" formnovalidate>Delete this line</button></div>
+  </div>
+</form></dialog>
+<dialog id="fd" aria-labelledby="fdT"><form method="dialog" id="fdF">
+  <div class="dh"><div><h2 id="fdT">Finding</h2><p id="fdS"></p></div><button class="btn" value="x" formnovalidate>Close</button></div>
+  <div class="db"><div class="fg">
+    <label>Status<select name="st"><option>Open</option><option>In progress</option><option>Resolved</option></select></label>
+    <label>Priority<select name="pr"><option>HIGH</option><option>MEDIUM</option><option>LOW</option></select></label>
+    <label>Money to recover<select name="ver"><option value="">Automatic</option><option>Confirmed</option><option>To verify</option></select></label>
+    <label class="wide">Supplier<input name="sup" list="supList" required></label>
+    <label class="wide">Finding<textarea name="txt" rows="7" required></textarea></label>
+    <label>Amount<input name="amt" placeholder="EUR 1,234.56"></label>
+    <label class="wide">Action needed<textarea name="act" rows="2"></textarea></label>
+    <label class="wide">Source<input name="src"></label>
+  </div><div class="acts"><button class="btn pri" value="save">Save finding</button></div></div>
+</form></dialog>
+<dialog id="ld" aria-labelledby="ldT"><form method="dialog" id="ldF">
+  <div class="dh"><div><h2 id="ldT">Bank line</h2><p id="ldS"></p></div><button class="btn" value="x" formnovalidate>Close</button></div>
+  <div class="db"><div class="fg">
+    <label>Bank date<input type="date" name="date" required></label>
+    <label class="wide">Payee<input name="ben" required></label>
+    <label>Type<select name="type"><option>Supplier payment</option><option>Crew salary</option><option>Crew expenses</option><option>Pleo top-up</option><option>Internal transfer</option><option>Flag &amp; registry</option><option>Management fees</option><option>Insurance</option><option>FX / refund</option></select></label>
+    <label>Currency<input name="ccy" required maxlength="3"></label>
+    <label>Amount<input type="number" step="0.01" name="amt" required></label>
+    <label>Match<select name="match"><option>✓ Matched</option><option>Awaiting release</option><option>⚠ No invoice</option><option>⚠ Double payment</option><option>⚠ Overpaid</option><option>⚠ Short paid</option><option>— Not an invoice</option></select></label>
+    <label class="wide">Invoice IDs<input name="ids" placeholder="SF-0751, SF-0752"></label>
+    <label>Deal / payment ref<input name="ref"></label>
+    <label>Value date<input type="date" name="vdate"></label>
+    <label class="wide">Notes<textarea name="notes" rows="2"></textarea></label>
+    <label class="wide">Source<input name="src"></label>
+  </div><div class="acts"><button class="btn pri" value="save">Save bank line</button></div></div>
+</form></dialog>
+<dialog id="qd" aria-labelledby="qdT"><form method="dialog" id="qdF">
+  <div class="dh"><div><h2 id="qdT">Quote</h2><p id="qdS"></p></div><button class="btn" value="x" formnovalidate>Close</button></div>
+  <div class="db"><div class="fg">
+    <label>Quote date<input type="date" name="date"></label>
+    <label class="wide">Supplier<input name="sup" list="supList" required></label>
+    <label>Quote ref.<input name="ref"></label>
+    <label>Collision claim<select name="cq"><option value="yes">Yes – part of the claim</option><option value="no">No – separate quote</option></select></label>
+    <label>Category<select name="cat"><option>Bow &amp; hull</option><option>Rigging &amp; mast</option><option>Haul-out &amp; yard</option><option>NDT testing</option><option>Survey &amp; class</option><option>Repair</option><option>Other</option></select></label>
+    <label>Status<select name="st"><option>To be quoted</option><option>Estimate</option><option>Quote received</option><option>Sent to insurer</option><option>Approved by insurer</option><option>Accepted</option><option>Invoiced</option><option>Alternative</option><option>To decide</option><option>Declined</option></select></label>
+    <label class="wide">Scope<textarea name="scope" rows="2" required></textarea></label>
+    <label>Total quoted €<input type="number" step="0.01" name="total"></label>
+    <label>Net €<input type="number" step="0.01" name="net"></label>
+    <label>Fee €<input type="number" step="0.01" name="fee"></label>
+    <label>VAT €<input type="number" step="0.01" name="vat"></label>
+    <label class="wide">Invoices already billed against this quote<input name="ids" placeholder="SF-0794, SF-0797"></label>
+    <label class="wide">Quote file (PDF name in QT (TOTAL) or INV (TOTAL))<input name="file"></label><div class="wide"><button class="btn" type="button" data-qform="1">Open PDF</button></div>
+    <label class="wide">Notes<textarea name="notes" rows="3"></textarea></label>
+    <label class="wide">Source<input name="src"></label>
+  </div>
+  <p class="note" id="qdInv" style="margin:0"></p>
+  <div class="acts"><button class="btn pri" value="save">Save quote</button></div></div>
+</form></dialog>
+<datalist id="supList"></datalist>
+<dialog id="rd" aria-labelledby="rdT"><form method="dialog" id="rdF">
+  <div class="dh"><div><h2 id="rdT">PDF report</h2><p>Choose what to include, then save it as a PDF from the print window.</p></div><button class="btn" value="x" formnovalidate>Close</button></div>
+  <div class="db">
+    <label class="chk"><input type="checkbox" name="pay" checked> Invoices to pay</label>
+    <label class="chk"><input type="checkbox" name="mr" checked> Money to recover (double payments, overpayments, refunds)</label>
+    <label class="chk"><input type="checkbox" name="fnd"> All open findings (internal)</label>
+    <label class="chk"><input type="checkbox" name="pm"> Payments in the last 30 days</label>
+    <label class="chk"><input type="checkbox" name="cl"> Collision claim – invoices and quotes</label>
+    <div class="acts"><button class="btn pri" value="go">Create PDF</button></div>
+  </div>
+</form></dialog>
+<div id="report" aria-hidden="true"></div>
+<div id="toast" role="status"></div>
+<script>
+{
+const SRV='Claude Docs', NODE='5073b451-7a4d', PROJ='3f309c6e-c5e0-4f59-a911-8236ed651070';
+const SHEET_URL='https://claude.ai/artifact/8oa9UZkVkMtAHEd5NuBLbZ';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const N=x=>typeof x==='number'&&isFinite(x)?x:null;
+const num=x=>N(x)==null?'':N(x).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const eur=x=>N(x)==null?'':(x<0?'-€':'€')+Math.abs(x).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const r2=x=>Math.round(x*100)/100;
+const dmy=s=>s&&/^\d{4}-\d\d-\d\d/.test(s)?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):(s||'');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dnum=s=>s&&/^\d{4}-\d\d-\d\d/.test(s)?Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5:null;
+const daysTo=s=>{const a=dnum(s);return a==null?null:a-dnum(today())};
+const norm=s=>String(s||'').toLowerCase().replace(/\(.*?\)/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const nokey=s=>String(s??'').toUpperCase().replace(/[\/\-\s._']/g,'');
+function toast(m,long){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),long?12000:4000)}
+function errText(e){if(!e)return 'Unknown error';return [e.code,e.message||String(e)].filter(Boolean).join(' · ').slice(0,400)}
+
+let db=null, mcp=null, desk=null, canWrite=true;
+const INV=new Map(), PAY=new Map(), LED=new Map(), FND=new Map(), QUO=new Map(); let META=null;
+const CLAIM='Collision 30/10/2026 (Pantaenius)';
+const QOFF=['Alternative','To decide','Declined'];
+let SET={};
+const vname=()=>((SET.prefix||'S/Y')+' '+(SET.vessel||'')).trim();
+function applySettings(){
+  const v=SET.vessel?vname():'';
+  $('#vline').textContent=[SET.flag?SET.flag+' flag':'',SET.classSoc,SET.owner,SET.captain?'Capt. '+SET.captain:'',SET.location].filter(Boolean).join(' · ');
+  $('#vtitle').textContent=SET.vessel?SET.vessel+' ':'';
+  {const q=v=>'"'+String(v||'').replace(/["\\]/g,'')+'"';let st=$('#pfoot');if(!st){st=document.createElement('style');st.id='pfoot';document.head.appendChild(st)}
+   st.textContent='@media print{@page{@bottom-left{content:'+q(SET.officialNo?'Official No. '+SET.officialNo:'')+';font:8pt Avenir,"Avenir Next",Helvetica,Arial,sans-serif;color:#666}@bottom-center{content:'+q(SET.mmsi?'MMSI '+String(SET.mmsi).replace(/^(\d{3})(\d{3})(\d{3})$/,'$1 $2 $3'):'')+';font:8pt Avenir,"Avenir Next",Helvetica,Arial,sans-serif;color:#666}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt Avenir,"Avenir Next",Helvetica,Arial,sans-serif;color:#666}}}'}
+  document.title=(SET.vessel?SET.vessel+' ':'')+'Invoice Tracker';
+  const f=$('#setF');if(f&&!f.contains(document.activeElement))for(const el of f.elements)if(el.name)el.value=SET[el.name]??'';
+}
+let D={inv:[],byId:new Map(),pays:[],led:[],fnd:[]};
+let shown=60,pshown=100,lshown=100,importing=false;
+
+/* ---------- database ---------- */
+const PARTS={invoices:['p0','p1','p2','p3'],payments:['p0','p1','p2','n2026','n2027','n2028'],ledger:['p0','n2026','n2027','n2028'],findings:['p0'],quotes:['p0']};
+const STORE={invoices:INV,payments:PAY,ledger:LED,findings:FND,quotes:QUO};
+const invPart=id=>'p'+Math.floor((parseInt(String(id).slice(3))||0)/500);
+const newPart=()=>'n'+new Date().getFullYear();
+let ready=new Set(),rt=null;
+function subscribe(){
+  rt=setTimeout(()=>{if(ready.size<total())$('#sync').textContent='The invoice database is slow to answer – data may be out of date.'},10000);
+  db.doc('meta/settings').onSnapshot(s=>{SET=s.exists?s.data():{};applySettings()},()=>{});
+  db.doc('meta/app').onSnapshot(s=>{META=s.exists?s.data():null;ready.add('meta');afterLoad()},e=>{$('#sync').textContent='Database unavailable: '+errText(e)});
+  for(const [col,parts] of Object.entries(PARTS))for(const p of parts){
+    db.collection(col).where('part','==',p).onSnapshot(snap=>{
+      for(const ch of snap.docChanges()){if(ch.type==='removed')STORE[col].delete(ch.doc.id);else STORE[col].set(ch.doc.id,{...ch.doc.data(),_id:ch.doc.id})}
+      if(!snap.metadata.fromCache)ready.add(col+p);schedule();
+    },e=>{toast('Database: '+errText(e),true)});
+  }
+}
+const total=()=>1+Object.values(PARTS).reduce((a,b)=>a+b.length,0);
+let st=null;function schedule(){clearTimeout(st);st=setTimeout(afterLoad,120)}
+function afterLoad(){
+  if(!ready.has('meta')||importing)return;
+  if(ready.size>=total())clearTimeout(rt);
+  if(!META&&INV.size===0){showSetup();return}
+  $('#impBtn').hidden=!(META&&!META.cutover&&canWrite);
+  compute();render();if(!$('#v-setup').hidden)route();
+  syncLine();
+}
+const BYN={app:'you',you:'you','daily intake':'the daily intake','weekly reconciliation':'the weekly reconciliation',task:'a scheduled check',Claude:'Claude'};
+function whenTxt(d){const now=new Date(),t=d.toTimeString().slice(0,5),day=x=>x.toDateString();const y=new Date(now);y.setDate(now.getDate()-1);const tm=new Date(now);tm.setDate(now.getDate()+1);if(day(d)===day(now))return 'today '+t;if(day(d)===day(y))return 'yesterday '+t;if(day(d)===day(tm))return 'tomorrow '+t;return d.toLocaleDateString('en-GB',{weekday:'short'})+(Math.abs(d-now)>6*864e5?' '+dmy(d.toISOString().slice(0,10)):'')+' '+t}
+function nextCheck(){const now=new Date();for(let i=0;i<9;i++){const d=new Date(now);d.setDate(now.getDate()+i);const wd=d.getDay();if(wd===0||wd===6)continue;for(const [h,m] of [[8,37],[14,37]]){d.setHours(h,m,0,0);if(d>now)return new Date(d)}}return null}
+function syncLine(){if(!ready.has('meta'))return;let last=null;const lim=Date.now()+5*60e3;for(const map of Object.values(STORE))for(const d of map.values()){const t=d.upd||d.added;if(!t)continue;const ms=Date.parse(t);if(!(ms<=lim))continue;if(!last||ms>last.ms)last={ms,by:d.upd?(d.updBy||d.by):d.by}}
+  if(last&&last.by==='task'){const d=new Date(last.ms),h=d.getHours()+d.getMinutes()/60;last.by=(d.getDay()===1&&h>=9.75&&h<12)?'weekly reconciliation':'daily intake'}
+  const n=nextCheck();const cap=x=>x.charAt(0).toUpperCase()+x.slice(1);$('#sync').textContent=(last?'Last updated: '+cap(whenTxt(new Date(last.ms))):'No updates recorded yet')+(n?' · Next check: '+cap(whenTxt(n)):'')}
+setInterval(syncLine,60000);
+async function write(path,data,mode){
+  if(!canWrite)throw new Error('You can only view this tracker');
+  const ref=db.doc(path);
+  if(mode!=='delete')data={...data,upd:new Date().toISOString(),updBy:'you'};
+  for(let i=0;i<3;i++){try{if(mode==='update')return await ref.update(data);if(mode==='delete')return await ref.delete();return await ref.set(data)}catch(e){if(['unavailable','resource_exhausted'].includes(e?.code)&&i<2){await new Promise(r=>setTimeout(r,800+Math.random()*1200));continue}throw e}}
+}
+
+/* ---------- checks (the Sheet's formulas, in the app) ---------- */
+function compute(){
+  const inv=[...INV.values()].filter(i=>i.id&&i.sup);
+  const byId=new Map(inv.map(i=>[i.id,i]));
+  const pays=[...PAY.values()].filter(p=>p.inv);
+  const pBy=new Map();for(const p of pays){if(!pBy.has(p.inv))pBy.set(p.inv,[]);pBy.get(p.inv).push(p)}
+  const bySup=new Map();for(const i of inv){if(!bySup.has(i.sup))bySup.set(i.sup,[]);bySup.get(i.sup).push(i)}
+  for(const p of pays){p.sup=byId.get(p.inv)?.sup||''}
+  const psBySup=new Map();for(const p of pays){if(!psBySup.has(p.sup))psBySup.set(p.sup,[]);psBySup.get(p.sup).push(p)}
+  // payment checks
+  for(const p of pays){
+    const iv=byId.get(p.inv),same=pBy.get(p.inv)||[];let c='✓';
+    if(!iv)c='⚠ Unknown invoice ID';else if(!p.date)c='⚠ Payment date missing';else if(N(p.amt)==null)c='⚠ Amount missing';else if(!p.proof)c='⚠ Proof missing';
+    else if(same.filter(q=>q.amt===p.amt&&q.date===p.date).length>1)c='⚠ Possible double payment';
+    else if(p.ref&&same.filter(q=>q.ref===p.ref).length>1)c='⚠ Same ref used twice on this invoice';
+    else if(Math.abs(same.reduce((t,q)=>t+(N(q.amt)||0),0))>Math.abs(N(iv.eur)||0)+0.01)c='⚠ Payments exceed invoice';
+    else if(p.amt>0&&p.proof!=='Assumed'&&(psBySup.get(p.sup)||[]).some(q=>q!==p&&q.amt===p.amt&&q.inv!==p.inv&&q.proof!=='Assumed'&&q.date&&Math.abs(dnum(q.date)-dnum(p.date))<=30&&(!p.ref||q.ref!==p.ref)))c='⚠ Same supplier & amount within 30 days';
+    p.chk=c;
+  }
+  const RANK={'✓ Bank':3,'✓ Confirmed':2,'Instructed':1};
+  const td=dnum(today());
+  for(const i of inv){
+    const ps=pBy.get(i.id)||[];const e=N(i.eur);
+    i.paid=r2(ps.reduce((t,p)=>t+(N(p.amt)||0),0));i.bal=e==null?null:r2(e-i.paid);
+    i.npay=ps.length;i.last=ps.map(p=>p.date).filter(Boolean).sort().at(-1)||'';
+    let best='';for(const p of ps)if((RANK[p.proof]||0)>(RANK[best]||0))best=p.proof;i.proof=best;
+  }
+  for(const i of inv){
+    const e=N(i.eur),paid=i.paid,sib=bySup.get(i.sup)||[],dd=dnum(i.date),du=dnum(i.due);let m;
+    if(e!=null&&e<0)m=i.st==='Paid'?'✓ Credit note settled':'⚠ Credit note – money owed to you';
+    else if(i.no&&sib.filter(x=>x.no===i.no).length>1)m='⚠ Duplicate invoice no.';
+    else if(dd!=null&&sib.filter(x=>x.eur===i.eur&&x.date===i.date).length>1)m='⚠ Possible duplicate';
+    else if(du!=null&&dd!=null&&du<dd)m='⚠ Due date before invoice date';
+    else if(dd!=null&&dd>td)m='⚠ Invoice date in future';
+    else if(N(i.amt)!=null&&(!i.ccy||e==null))m='⚠ Currency/€ amount missing';
+    else if((pBy.get(i.id)||[]).some(p=>p.chk.startsWith('⚠')))m='⚠ Check payments (Payments tab)';
+    else if(e!=null&&paid>e+0.01)m='⚠ Overpaid by '+num(paid-e);
+    else if(i.st==='Paid')m=paid===0?'⚠ No payment recorded':(e!=null&&paid<e-0.01?'⚠ Underpaid – balance '+num(e-paid):'✓ Paid');
+    else if(paid>0&&e!=null&&paid>=e-0.01)m='⚠ Fully paid – set status to Paid';
+    else if(i.st==='Disputed')m='On hold';
+    else if(du==null)m=paid>0&&e?'Part-paid '+Math.round(paid/e*100)+'%':'No due date';
+    else if(du<td)m='Overdue '+(td-du)+'d'+(paid>0?' (part-paid)':'');
+    else if(du-td<=7)m='Due in '+(du-td)+'d'+(paid>0?' (part-paid)':'');
+    else m=paid>0&&e?'Part-paid '+Math.round(paid/e*100)+'%':'OK';
+    i.alert=m;
+    let n='✓';const k=nokey(i.no);
+    if(e!=null&&e<0)n=i.st==='Paid'?'✓ Credit note settled':'⚠ Credit note – money owed to you';
+    else if(e!=null&&paid>e+0.01)n='⚠ Paid more than invoiced';
+    else if(k&&sib.filter(x=>nokey(x.no)===k).length>1)n='⚠ Same invoice no. twice';
+    else if(String(i.notes||'').startsWith('PROFORMA')&&paid>0&&dd!=null&&e!=null&&sib.some(x=>x!==i&&!String(x.notes||'').startsWith('PROFORMA')&&dnum(x.date)!=null&&dnum(x.date)>=dd-10&&dnum(x.date)<=dd+90&&N(x.eur)!=null&&x.eur>=e*0.98&&x.eur<=e*1.25))n='Check: proforma + later invoice both paid';
+    else if(e!=null&&e>=500&&dd!=null&&sib.filter(x=>x.eur===i.eur&&dnum(x.date)!=null&&Math.abs(dnum(x.date)-dd)<=45).length>1)n='Check: same amount within 45 days';
+    i.dchk=n;
+  }
+  const led=[...LED.values()].filter(l=>l.ben);
+  const lBy=new Map();for(const l of led){const k=l.ben+'|'+l.ccy+'|'+l.amt;if(!lBy.has(k))lBy.set(k,[]);lBy.get(k).push(l)}
+  for(const l of led){
+    if(l.type!=='Supplier payment'){l.rep='';continue}
+    const sib=(lBy.get(l.ben+'|'+l.ccy+'|'+l.amt)||[]).filter(x=>x.type==='Supplier payment'&&dnum(x.date)!=null&&Math.abs(dnum(x.date)-dnum(l.date))<=60);
+    l.rep=sib.length>1?'⚠ Same payee & amount within 60 days':'✓';
+  }
+  const fnd=[...FND.values()].filter(f=>f.n!=null).sort((a,b)=>a.n-b.n);
+  const ids=t=>String(t||'').toUpperCase().match(/SF-\d{4}/g)||[];
+  const allq=[...QUO.values()].filter(q=>q.n!=null).map(q=>{const li=ids(q.ids).map(x=>byId.get(x)).filter(Boolean);const inv_=r2(li.reduce((t,i)=>t+(N(i.eur)||0),0));const off=QOFF.includes(q.st);return {...q,links:li,invd:inv_,left:off||N(q.total)==null?0:Math.max(0,r2(q.total-inv_)),off}}).sort((a,b)=>a.n-b.n);
+  const cinv=inv.filter(i=>i.claim).sort((a,b)=>String(a.date).localeCompare(String(b.date))||a.id.localeCompare(b.id));
+  const quo=allq.filter(q=>q.claim),oquo=allq.filter(q=>!q.claim);
+  D={inv,byId,pays,led,fnd,pBy,quo,oquo,allq,cinv};
+}
+function claimFigs(){
+  const c=D.cinv||[],q=D.quo||[];const own=c.filter(i=>i.claimPayer!=='Insurer direct');
+  const invd=r2(c.reduce((t,i)=>t+(N(i.eur)||0),0)),paid=r2(own.reduce((t,i)=>t+(N(i.paid)||0),0)),unpaid=r2(own.reduce((t,i)=>t+Math.max(0,N(i.bal)||0),0));
+  const insd=r2(c.filter(i=>i.claimPayer==='Insurer direct').reduce((t,i)=>t+(N(i.eur)||0),0));
+  const claimed=r2(c.reduce((t,i)=>t+(N(i.claimed)||0),0)),rec=r2(c.reduce((t,i)=>t+(N(i.recovered)||0),0));
+  const left=r2(q.reduce((t,x)=>t+x.left,0));
+  return {n:c.length,invd,paid,unpaid,insd,claimed,rec,toRec:r2(paid+unpaid-rec),left,exp:r2(invd+left),nq:q.filter(x=>!x.off).length};
+}
+const MR=f=>f.st!=='Resolved'&&/double|overpa|refund due|paid twice/i.test(String(f.txt||''));
+const VER=f=>(f.ver==='Confirmed'||f.ver==='To verify')?f.ver:(/possible|to verify|to confirm|check/i.test(String(f.txt||'').slice(0,60)+' '+String(f.amt||''))?'To verify':'Confirmed');
+const mrSum=l=>{const t={};for(const f of l){const m=String(f.amt||'').match(/^(EUR|USD|GBP)\s*([\d,]+(?:\.\d+)?)/);if(m)t[m[1]]=(t[m[1]]||0)+parseFloat(m[2].replace(/,/g,''))}return t};
+const money=t=>Object.entries(t).map(([c,v])=>({EUR:'€',USD:'$',GBP:'£'}[c])+Math.round(v).toLocaleString('en-GB')).join(' + ');
+function figures(){
+  const {inv,pays,led,fnd}=D;const open=inv.filter(i=>i.st!=='Paid'&&N(i.bal)!=null&&i.bal>0.005);
+  const tp=open.reduce((t,i)=>t+i.bal,0);let od=0,dd=0;for(const i of open){const d=daysTo(i.due);if(d!=null&&d<0)od+=i.bal;else if(d!=null&&d<=7)dd+=i.bal}
+  $('#f1').textContent='€'+Math.round(tp).toLocaleString('en-GB');$('#f1s').textContent=open.length+' invoice'+(open.length===1?'':'s');
+  $('#f2').textContent='€'+Math.round(od).toLocaleString('en-GB');$('#f2s').textContent='€'+Math.round(dd).toLocaleString('en-GB')+' due ≤7 days';
+  const mr=fnd.filter(MR),mC=mr.filter(f=>VER(f)==='Confirmed'),mV=mr.filter(f=>VER(f)==='To verify');
+  const kM=t=>Object.entries(t).map(([c,v])=>({EUR:'€',USD:'$',GBP:'£'}[c])+(v>=1000?(v/1000).toFixed(1).replace(/\.0$/,'')+'k':Math.round(v))).join(' + ');
+  $('#f3').textContent=kM(mrSum(mC))||'€0';
+  $('#f3s').textContent='confirmed · '+mC.length;
+  $('#f3v').textContent=kM(mrSum(mV))||'€0';
+  $('#f3vs').textContent='suspected · '+mV.length;
+  $('#f3l').textContent='To recover · '+mC.length+' confirmed';$('#f3vl').textContent='To verify · '+mV.length+' suspected';$('#f3').title=money(mrSum(mC))||'€0';$('#f3v').title=money(mrSum(mV))||'€0';$('#f3s').textContent='confirmed · '+mC.length+' · '+(money(mrSum(mC))||'€0');$('#f3vs').textContent='suspected · '+mV.length+' · '+(money(mrSum(mV))||'€0');
+  const flags=inv.filter(i=>i.dchk.startsWith('⚠')).length+led.filter(l=>l.rep.startsWith('⚠')||/^⚠ (Double|Overpaid)/.test(l.match||'')).length+pays.filter(p=>/^⚠ (Possible double|Same)/.test(p.chk)).length;
+  $('#f4').textContent=flags?flags+(flags===1?' flag':' flags'):'✓ All clear';$('#f4s').textContent=inv.filter(i=>i.dchk.startsWith('Check')).length+' invoices to check';
+  const of=fnd.filter(f=>f.st!=='Resolved');const c=p=>of.filter(f=>f.pr===p).length;
+  const cf=claimFigs();$('#f6').textContent='€'+Math.round(cf.exp).toLocaleString('en-GB');$('#f6s').textContent='€'+Math.round(cf.paid).toLocaleString('en-GB')+' paid so far';
+  $('#f5').textContent=of.length;$('#f5s').textContent=c('HIGH')+' high · '+c('MEDIUM')+' med · '+c('LOW')+' low';
+}
+
+/* ---------- views ---------- */
+const STS=['Received','Approved','Scheduled','Paid','Disputed'];
+const stSel=i=>canWrite?'<select class="pill" data-v="'+esc(i.st)+'" data-st="'+esc(i.id)+'" aria-label="Status of '+esc(i.id)+'">'+STS.map(s=>'<option'+(s===i.st?' selected':'')+'>'+s+'</option>').join('')+'</select>':esc(i.st);
+const fSel=f=>canWrite?'<select class="pill" data-v="'+esc(f.st)+'" data-fs="'+esc(f.n)+'" aria-label="Status of finding '+esc(f.n)+'">'+['Open','In progress','Resolved'].map(s=>'<option'+(s===f.st?' selected':'')+'>'+s+'</option>').join('')+'</select>':esc(f.st);
+const dueTag=i=>{const d=daysTo(i.due);if(d==null)return '<span class="id">no due date</span>';return esc(dmy(i.due))+'<br><span class="tag'+(d<0?' od':'')+'">'+(d<0?(-d)+'d overdue':d===0?'due today':'in '+d+'d')+'</span>'};
+function rOwner(){try{
+  const y=String(new Date().getFullYear()),E=v=>'€'+Math.round(v||0).toLocaleString('en-GB'),inv=D.inv||[],pays=D.pays||[];
+  const paidY=pays.filter(p=>String(p.date).startsWith(y)).reduce((t,p)=>t+(N(p.amt)||0),0),paidAll=pays.reduce((t,p)=>t+(N(p.amt)||0),0);
+  const open=inv.filter(i=>i.st!=='Paid'&&N(i.bal)!=null&&i.bal>0.005),tp=open.reduce((t,i)=>t+i.bal,0),od=open.filter(i=>{const d=daysTo(i.due);return d!=null&&d<0}),odv=od.reduce((t,i)=>t+i.bal,0),disp=inv.filter(i=>i.st==='Disputed');
+  const cat={};for(const i of inv)if(String(i.date).startsWith(y)&&N(i.eur)!=null)cat[i.cat||'Other']=(cat[i.cat||'Other']||0)+i.eur;const cats=Object.entries(cat).sort((a,b)=>b[1]-a[1]),catT=cats.reduce((t,c)=>t+c[1],0);
+  const mr=D.fnd.filter(MR),mC=mr.filter(f=>VER(f)==='Confirmed'),mV=mr.filter(f=>VER(f)==='To verify');
+  const hi=D.fnd.filter(f=>f.st!=='Resolved'&&f.pr==='HIGH'&&!MR(f));const cf=claimFigs();const oq=(D.oquo||[]).filter(q=>!q.off),oqL=oq.reduce((t,q)=>t+(q.left||0),0);
+  const row=(c)=>'<tr>'+c.map((x,k)=>'<td'+(k===c.length-1&&/^[€$£—\d]/.test(x)?' class="n"':'')+'>'+esc(x)+'</td>').join('')+'</tr>';
+  const tbl=(h,rows,empty)=>'<table><thead><tr>'+h.map((x,k)=>'<th'+(k===h.length-1?' class="n"':'')+'>'+x+'</th>').join('')+'</tr></thead><tbody>'+(rows.join('')||'<tr><td colspan="'+h.length+'" class="note">'+empty+'</td></tr>')+'</tbody></table>';
+  const short=s=>String(s||'').split(/ Update \d/)[0].replace(/\s+/g,' ').slice(0,140);
+  $('#own').innerHTML='<h2>'+esc(vname()||'Yacht')+'<span style="margin:0 .6em;color:#9aa0a6;font-weight:400">|</span>Finances at '+new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+'</h2>'+
+   '<p>'+esc([SET.owner,SET.captain?'prepared by Capt. '+SET.captain:''].filter(Boolean).join(' · '))+'</p>'+
+   '<p>'+E(paidY)+' has been paid to suppliers so far in '+y+' ('+E(paidAll)+' since records began). '+(open.length?open.length+' invoice'+(open.length===1?' is':'s are')+' waiting to be paid, '+E(tp)+' in total'+(od.length?', of which '+E(odv)+' is overdue':'')+'.':'No invoices are waiting to be paid.')+(disp.length?' '+disp.length+' invoice'+(disp.length===1?' is':'s are')+' disputed and on hold.':'')+'</p>'+
+   '<div class="ohero">'+[['Paid in '+y,E(paidY)],['Waiting to be paid',E(tp)],['To recover · confirmed',money(mrSum(mC))||'€0'],['To verify · suspected',money(mrSum(mV))||'€0'],['Collision claim · expected',E(cf.exp)]].map(k=>'<div><span>'+k[0]+'</span><b>'+esc(k[1])+'</b></div>').join('')+'</div>'+
+   '<h3>Money to recover</h3><p>Every payment is checked against bank records so that nothing is paid twice. Where a supplier was overpaid, the amount is chased until it is refunded. <b>Confirmed</b> items are proven by the supplier or the bank; <b>to verify</b> items are suspected and waiting for the managers’ bank ledgers.</p>'+
+   tbl(['Supplier','Status','Next step','Amount'],mr.sort((a,b)=>(VER(a)==='Confirmed'?0:1)-(VER(b)==='Confirmed'?0:1)).map(f=>row([f.sup,VER(f),short(f.act),String(f.amt||'').split(' (')[0]])),'Nothing owed back.')+
+   '<h3>Collision claim – 30/10/2026</h3><p>'+E(cf.paid)+' paid by the owner so far, '+E(cf.unpaid)+' invoiced and not yet paid, '+E(cf.left)+' still to come on quotes. Expected total '+E(cf.exp)+'; '+E(cf.rec)+' recovered from '+esc(SET.insurer||'Pantaenius')+' to date.</p>'+
+   '<h3>Spending in '+y+' by category</h3>'+tbl(['Category','Share','Amount'],cats.map(c=>row([c[0],catT?Math.round(c[1]/catT*100)+'%':'',E(c[1])])),'No invoices this year.')+
+   (oq.length?'<h3>Other quotes in hand</h3><p>'+oq.length+' quotes outside the claim, '+E(oqL)+' still to be invoiced.</p>':'')+
+   '<h3>Points needing attention</h3>'+tbl(['Supplier','What is being done'],hi.map(f=>'<tr><td>'+esc(f.sup)+'</td><td>'+esc(short(f.act))+'</td></tr>'),'Nothing urgent.')+
+   '<p class="note">Read-only summary. Figures are live from the Invoice Tracker.</p>';
+}catch(e){$('#own').textContent='Summary not available: '+(e?.message||e)}}
+function render(){figures();rOwner();renderClaim();renderOq();renderPay();renderFind();renderAll();renderPm();renderLed();renderSup();renderChecks();
+  $('#supList').innerHTML=[...new Set(D.inv.map(i=>i.sup))].sort().map(s=>'<option value="'+esc(s)+'">').join('')}
+function renderPay(){
+  const l=D.inv.filter(i=>i.st!=='Paid'&&N(i.bal)!=null&&Math.abs(i.bal)>0.005).sort((a,b)=>(daysTo(a.due)??9e9)-(daysTo(b.due)??9e9));
+  $('#ePay').hidden=l.length>0;
+  $('#tPay tbody').innerHTML=l.map(i=>'<tr><td data-l="Supplier"><b><button class="lnk" data-det="'+esc(i.id)+'">'+esc(i.sup)+'</button></b><div class="id">'+esc(i.id)+(i.claim?' · <span class="tag" style="font-size:12px">Collision claim'+(i.claimPayer==='Insurer direct'?' – insurer pays':'')+'</span>':'')+(i.alert&&i.alert.startsWith('⚠')?' · <span style="color:var(--warn)">'+esc(i.alert)+'</span>':'')+'</div></td><td data-l="Invoice">'+esc(i.no)+'<div class="id">'+esc(dmy(i.date))+'</div></td><td class="n" data-l="Balance €"><span class="amt">'+esc(eur(i.bal))+'</span></td><td class="n" data-l="Billed">'+esc(i.ccy)+' '+esc(num(i.amt))+'</td><td data-l="Due">'+dueTag(i)+'</td><td data-l="Status">'+stSel(i)+'</td><td><div class="acts"><button class="btn" data-det="'+esc(i.id)+'">Open</button>'+(canWrite?'<button class="btn pri" data-pay="'+esc(i.id)+'">Mark paid</button>':'')+'</div></td></tr>').join('');
+}
+function renderFind(){
+  const f=$('#fFilt').value;const l=D.fnd.filter(x=>f==='all'||(f==='res'?x.st==='Resolved':x.st!=='Resolved')).sort((a,b)=>(({HIGH:0,MEDIUM:1,LOW:2})[a.pr]??3)-(({HIGH:0,MEDIUM:1,LOW:2})[b.pr]??3)||b.n-a.n);
+  $('#cFind').innerHTML=l.length?l.map(x=>'<div class="card"><h3><span class="tag '+esc(x.pr)+'">'+esc(x.pr)+'</span> #'+esc(x.n)+' · '+esc(x.sup)+'</h3><p>'+esc(x.act)+'</p><details><summary>Full finding and source</summary><p>'+esc(x.txt)+'</p><p class="id">'+esc(x.src)+'</p></details><div class="row"><span class="amt">'+esc(x.amt)+'</span><div class="acts">'+(canWrite?'<button class="btn sm" data-fedit="'+esc(x.n)+'">Edit</button>':'')+fSel(x)+'</div></div></div>').join(''):'<div class="empty">No findings here.</div>';
+}
+function renderAll(){
+  const q=$('#q').value.trim().toLowerCase(),s=$('#sFilt').value;
+  const l=D.inv.filter(i=>(!s||i.st===s)&&(!q||[i.id,i.sup,i.no,String(i.amt),num(i.amt),String(i.eur)].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.id.localeCompare(a.id));
+  $('#qn').textContent=l.length+' invoice'+(l.length===1?'':'s');
+  $('#tAll tbody').innerHTML=l.slice(0,shown).map(i=>'<tr><td class="id" data-l="ID"><button class="lnk" data-det="'+esc(i.id)+'">'+esc(i.id)+'</button></td><td data-l="Date" style="white-space:nowrap">'+esc(dmy(i.date))+'</td><td data-l="Supplier"><button class="lnk" data-det="'+esc(i.id)+'">'+esc(i.sup)+'</button></td><td data-l="Invoice">'+esc(i.no)+'</td><td class="n" data-l="Billed">'+esc(i.ccy)+' '+esc(num(i.amt))+'</td><td class="n" data-l="€">'+esc(num(i.eur))+'</td><td class="n" data-l="Balance €">'+esc(num(i.bal))+'</td><td data-l="Status">'+(i.st==='Paid'?'<span class="tag pd">Paid</span>':esc(i.st))+'</td></tr>').join('');
+  $('#more').hidden=l.length<=shown;
+}
+function renderPm(){
+  const q=$('#pq').value.trim().toLowerCase(),f=$('#pFilt').value;
+  const l=D.pays.filter(p=>(!f||(f==='flag'?p.chk.startsWith('⚠'):p.proof===f))&&(!q||[p.inv,p.sup,p.ref,String(p.amt),num(p.amt),p.note].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  $('#pn').textContent=l.length+' payment line'+(l.length===1?'':'s')+(canWrite?' · click a line to edit it':'');
+  $('#tPm tbody').innerHTML=l.slice(0,pshown).map(p=>'<tr class="click" data-pedit="'+esc(p._id)+'"><td data-l="Date" style="white-space:nowrap">'+esc(dmy(p.date))+'</td><td data-l="Supplier">'+esc(p.sup)+'</td><td data-l="Invoice" class="id">'+esc(p.inv)+' '+esc(D.byId.get(p.inv)?.no||'')+'</td><td class="n" data-l="Amount €">'+esc(num(p.amt))+'</td><td data-l="Proof">'+esc(p.proof)+'</td><td data-l="Reference">'+esc(p.ref)+'</td><td data-l="Check">'+(p.chk==='✓'?'✓':'<span class="alert w" style="margin:0">'+esc(p.chk)+'</span>')+'</td></tr>').join('');
+  $('#pmore').hidden=l.length<=pshown;
+}
+function renderLed(){
+  const q=$('#lq').value.trim().toLowerCase(),f=$('#lFilt').value;
+  const l=D.led.filter(x=>(!f||(f==='warn'?(String(x.match).startsWith('⚠')||x.rep.startsWith('⚠')):x.match===f))&&(!q||[x.ben,String(x.amt),num(x.amt),x.ids,x.ref,x.notes].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  $('#ln').textContent=l.length+' bank line'+(l.length===1?'':'s')+(canWrite?' · click a line to edit it':'');
+  $('#tLed tbody').innerHTML=l.slice(0,lshown).map(x=>'<tr class="click" data-ledit="'+esc(x._id)+'"><td data-l="Bank date" style="white-space:nowrap">'+esc(dmy(x.date))+'</td><td data-l="Payee">'+esc(x.ben)+'</td><td data-l="Type">'+esc(x.type)+'</td><td class="n" data-l="Amount">'+esc(x.ccy)+' '+esc(num(x.amt))+'</td><td data-l="Match">'+(String(x.match).startsWith('⚠')?'<span class="alert w" style="margin:0">'+esc(x.match)+'</span>':esc(x.match))+'</td><td data-l="Invoices" class="id" style="white-space:normal">'+esc(x.ids)+'</td><td data-l="Repeat check">'+(x.rep.startsWith('⚠')?'<span class="alert w" style="margin:0">'+esc(x.rep)+'</span>':esc(x.rep))+'</td></tr>').join('');
+  $('#lmore').hidden=l.length<=lshown;
+}
+function supFindings(sup){const a=norm(sup);const k=a.split(' ').filter(w=>w.length>2).slice(0,2).join(' ');return D.fnd.filter(f=>f.st!=='Resolved'&&(()=>{const b=norm(f.sup);return b&&(b.includes(k)||a.includes(b))})())}
+function renderSup(){
+  const q=$('#sq').value.trim().toLowerCase(),so=$('#sSort').value,m=new Map();
+  for(const i of D.inv){let s=m.get(i.sup);if(!s)m.set(i.sup,s={sup:i.sup,n:0,inv:0,paid:0,owed:0,od:0,odAmt:0,cred:0});
+    s.n++;if(N(i.eur)>0)s.inv+=i.eur;s.paid+=i.paid||0;
+    if(N(i.bal)!=null){if(i.bal<-0.005&&i.st!=='Paid')s.cred+=-i.bal;else if(i.bal>0.005&&i.st!=='Paid'){s.owed+=i.bal;const d=daysTo(i.due);if(d!=null&&d<0){s.od++;s.odAmt+=i.bal}}}}
+  let list=[...m.values()].filter(s=>!q||s.sup.toLowerCase().includes(q));
+  list.sort(so==='name'?(a,b)=>a.sup.localeCompare(b.sup):so==='inv'?(a,b)=>b.inv-a.inv:(a,b)=>b.owed-a.owed||b.cred-a.cred||b.inv-a.inv);
+  $('#sn').textContent=list.length+' suppliers · '+eur(list.reduce((t,s)=>t+s.owed,0))+' still owed';
+  $('#tSup tbody').innerHTML=list.map(s=>{const f=supFindings(s.sup);return '<tr><td data-l="Supplier"><b>'+esc(s.sup)+'</b></td><td class="n" data-l="Invoices">'+s.n+'</td><td class="n" data-l="Invoiced €">'+esc(num(s.inv))+'</td><td class="n" data-l="Paid €">'+esc(num(s.paid))+'</td><td class="n" data-l="Still owed €"><b>'+(s.owed>0.005?esc(num(s.owed)):'–')+'</b></td><td data-l="Overdue">'+(s.od?'<span class="tag od">'+s.od+' · '+esc(eur(s.odAmt))+'</span>':'')+'</td><td class="n" data-l="Credit held €">'+(s.cred>0.005?'<span class="tag pd">'+esc(num(s.cred))+'</span>':'')+'</td><td data-l="Open findings">'+f.map(x=>'<span class="tag '+esc(x.pr)+'">#'+esc(x.n)+'</span>').join(' ')+'</td><td><button class="btn sm" data-supinv="'+esc(s.sup)+'">Invoices</button></td></tr>'}).join('');
+}
+function explainedBy(sup,amt){if(N(amt)==null)return null;const a=amt.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2}),b=amt.toFixed(2);const k=norm(sup).split(' ').filter(w=>w.length>2)[0]||'#';return D.fnd.find(f=>f.st==='Resolved'&&norm(f.sup).includes(k)&&(String(f.txt).includes(a)||String(f.txt).includes(b)))}
+function renderChecks(){
+  const mr=D.fnd.filter(MR).sort((a,b)=>(VER(a)==='Confirmed'?0:1)-(VER(b)==='Confirmed'?0:1)||(({HIGH:0,MEDIUM:1,LOW:2})[a.pr]??3)-(({HIGH:0,MEDIUM:1,LOW:2})[b.pr]??3));
+  const sC=money(mrSum(mr.filter(f=>VER(f)==='Confirmed'))),sV=money(mrSum(mr.filter(f=>VER(f)==='To verify')));
+  $('#mrT').textContent=[sC&&sC+' confirmed',sV&&sV+' to verify'].filter(Boolean).join(' · ')||'nothing';
+  $('#tMr tbody').innerHTML=mr.map(f=>'<tr class="click" data-fedit="'+esc(f.n)+'"><td class="id">#'+esc(f.n)+'</td><td data-l="Supplier">'+esc(f.sup)+'</td><td class="n" data-l="Amount"><b>'+esc(f.amt)+'</b><div><span class="tag '+(VER(f)==='Confirmed'?'vC':'vV')+'">'+VER(f)+'</span></div></td><td data-l="Priority"><span class="tag '+esc(f.pr)+'">'+esc(f.pr)+'</span></td><td data-l="Status">'+esc(f.st)+'</td><td data-l="Next action" style="font-size:14px">'+esc(f.act)+'</td></tr>').join('')||'<tr><td colspan="6" class="note">Nothing owed back.</td></tr>';
+  const lf=D.led.filter(l=>/^⚠ (Double|Overpaid)/.test(l.match||'')||l.rep.startsWith('⚠')).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  $('#tLg tbody').innerHTML=lf.map(x=>{const k=norm(x.ben).split(' ').filter(w=>w.length>2)[0]||'#';const op=D.fnd.filter(f=>f.st!=='Resolved');const f=op.find(f=>MR(f)&&norm(f.sup).includes(k))||op.find(f=>norm(f.sup).includes(k));
+    return '<tr class="click" data-ledit="'+esc(x._id)+'"><td><span class="alert w" style="margin:0">'+esc(/^⚠/.test(x.match||'')?x.match:x.rep)+'</span></td><td data-l="Payee">'+esc(x.ben)+'</td><td data-l="Bank date" style="white-space:nowrap">'+esc(dmy(x.date))+'</td><td class="n" data-l="Amount"><b>'+esc(x.ccy)+' '+esc(num(x.amt))+'</b></td><td data-l="Invoices" class="id" style="white-space:normal">'+esc(x.ids)+'</td><td data-l="Finding">'+(f?'<span class="tag '+esc(f.pr)+'">#'+esc(f.n)+'</span> '+esc(f.st):'<span class="note">no finding</span>')+'</td></tr>'}).join('')||'<tr><td colspan="6" class="note">No bank ledger flags.</td></tr>';
+  const out=[];
+  for(const i of D.inv)if(i.dchk&&i.dchk!=='✓'&&!i.dchk.startsWith('✓'))out.push({src:'Invoice',t:i.dchk,id:i.id,sup:i.sup,ref:i.no,date:i.date,amt:i.eur,bal:i.bal,st:i.st});
+  for(const p of D.pays)if(/^⚠ (Possible double|Same)/.test(p.chk))out.push({src:'Payment',t:p.chk,id:p.inv,sup:p.sup,ref:(p.ref?p.ref+' · ':'')+p.inv,date:p.date,amt:p.amt});
+  for(const x of out){const f=explainedBy(x.sup,x.amt);if(f)x.ex=f.n}
+  const ff=$('#cFilt').value,W=x=>/^⚠/.test(x.t);
+  const l=out.filter(x=>!ff||(ff==='w'?W(x):!W(x))).sort((a,b)=>(!!a.ex-!!b.ex)||(W(b)-W(a))||String(b.date).localeCompare(String(a.date)));
+  $('#cn').textContent=out.filter(x=>W(x)&&!x.ex).length+' ⚠ flags to look at · '+out.filter(x=>!W(x)&&!x.ex).length+' check items · '+out.filter(x=>x.ex).length+' already explained';
+  $('#tChk tbody').innerHTML=l.map(x=>'<tr'+(x.ex?' style="opacity:.7"':'')+'><td><span class="alert '+(W(x)&&!x.ex?'w':'')+'" style="margin:0">'+esc(x.t)+'</span>'+(x.ex?' <span class="tag ex">Explained – see #'+esc(x.ex)+'</span>':'')+'<div class="id" style="margin-top:4px">'+(x.src==='Invoice'?'Invoice':'Payment line')+'</div></td><td><button class="lnk" data-det="'+esc(x.id)+'">'+esc(x.sup)+'</button><div class="id">'+esc(x.id)+'</div></td><td>'+esc(x.ref)+'</td><td style="white-space:nowrap">'+esc(dmy(x.date))+'</td><td class="n">'+esc(num(x.amt))+'</td><td class="n">'+esc(x.src==='Invoice'?eur(x.bal):'')+'</td><td>'+(x.src!=='Invoice'?'':x.st==='Paid'?'<span class="tag pd">Paid</span>':esc(x.st))+'</td></tr>').join('')||'<tr><td colspan="7" class="note">Nothing flagged.</td></tr>';
+}
+
+/* ---------- invoice dialog (view + edit) ---------- */
+const CATS=['Refit & yard works','Maintenance & parts','Sails & rigging','Electronics & IT','Comms & software','Safety, surveys & flag','Marina & berthing','Agents & port fees','Provisioning','Crew – salaries & daywork','Crew – travel','Crew – agency & training','Crew – accommodation','Uniforms','Charter & APA','Freight & customs','Other'];
+let curInv=null;
+/* ---------- collision claim ---------- */
+const QSTS=['To be quoted','Estimate','Quote received','Sent to insurer','Approved by insurer','Accepted','Invoiced','Alternative','To decide','Declined'];
+const qSel=q=>canWrite?'<select class="pill" data-v="'+esc(q.st)+'" data-qs="'+esc(q.n)+'" aria-label="Status of quote '+esc(q.n)+'">'+QSTS.map(s=>'<option'+(s===q.st?' selected':'')+'>'+s+'</option>').join('')+'</select>':esc(q.st);
+const scopeCell=x=>{const s=String(x.scope||''),pdf=x.file?' <button class="lnk" type="button" data-qopen="'+esc(x.n)+'">PDF</button>':'',nt=x.notes?'<div class="id" style="white-space:normal">'+esc(x.notes)+'</div>':'';const L=70;if(s.length<=L&&!nt)return esc(s)+pdf;const c=s.length>L?s.slice(0,L).replace(/[\s,;:–-]+\S*$/,'')+'…':s;return '<span class="scS">'+esc(c)+pdf+' <button class="lnk more" type="button" data-more>+ more</button></span><span class="scF" hidden>'+esc(s)+pdf+nt+' <button class="lnk more" type="button" data-more>– less</button></span>'};
+const qRow=x=>'<tr class="click" data-qedit="'+esc(x.n)+'"'+(x.off?' style="opacity:.7"':'')+'><td class="id" data-l="#">Q'+esc(x.n)+'</td><td data-l="Date" style="white-space:nowrap">'+esc(dmy(x.date))+'</td><td data-l="Supplier">'+esc(x.sup)+'<div class="id">'+esc(x.ref)+'</div></td><td data-l="Scope">'+scopeCell(x)+'</td><td data-l="Status">'+qSel(x)+'</td><td class="n" data-l="Quoted €">'+esc(num(x.total))+'</td><td class="n" data-l="Invoiced €">'+esc(num(x.invd||null))+'</td><td class="n" data-l="Still to come €"><b>'+(x.off?'<span class="id">not counted</span>':esc(num(x.left)))+'</b></td><td data-l="Invoices" class="id">'+x.links.map(i=>'<button class="lnk" data-det="'+esc(i.id)+'">'+esc(i.id)+'</button>').join(', ')+'</td></tr>';
+function renderOq(){const q=D.oquo||[];const left=r2(q.reduce((t,x)=>t+(x.off?0:x.left),0));$('#oqT').textContent=q.length+' · '+eur(left)+' still to come';
+  $('#tOq tbody').innerHTML=q.length?q.map(qRow).join(''):'<tr><td colspan="9"><div class="empty">No quotes outside the claim.</div></td></tr>';
+  $('#tOq tfoot').innerHTML=q.length?'<tr><td colspan="7"><b>Still to come (counted quotes)</b></td><td class="n"><b>'+esc(num(left))+'</b></td><td></td></tr>':''}
+function renderClaim(){
+  const f=claimFigs();
+  const box=(l,v,s,hot)=>'<div'+(hot?' class="hot"':'')+'><span>'+l+'</span><b>'+esc(eur(v))+'</b><small>'+(s||'&nbsp;')+'</small></div>';
+  $('#cfigs').innerHTML=box('Paid by the owner',f.paid,f.n+' invoices')+box('Invoiced, not yet paid',f.unpaid,'owner to pay')+box('Claimed from Pantaenius',f.claimed,'')+box('Recovered from Pantaenius',f.rec,'')+box('Still to recover',f.toRec,'paid + unpaid − recovered',1)+box('Quoted, still to come',f.left,f.nq+' quotes counted')+box('Expected total cost',f.exp,'invoiced + still to come',1)+(f.insd?box('Paid directly by insurer',f.insd,'not owner money'):'');
+  const c=D.cinv||[];$('#ciT').textContent=c.length+' · '+eur(f.invd);
+  $('#tCi tbody').innerHTML=c.length?c.map(i=>'<tr class="click" data-det="'+esc(i.id)+'"><td class="id" data-l="ID">'+esc(i.id)+'</td><td data-l="Date" style="white-space:nowrap">'+esc(dmy(i.date))+'</td><td data-l="Supplier">'+esc(i.sup)+'<div class="id">'+esc(i.no)+'</div></td><td data-l="For">'+esc(String(i.notes||'').split(/\. /)[0].slice(0,110))+'</td><td class="n" data-l="Amount €">'+esc(num(i.eur))+'</td><td class="n" data-l="Balance €">'+esc(num(i.bal))+'</td><td data-l="Status">'+(i.st==='Paid'?'<span class="tag pd">Paid</span>':esc(i.st))+'</td><td data-l="Paid by">'+esc(i.claimPayer||'Owner')+'</td><td class="n" data-l="Claimed €">'+esc(num(i.claimed))+'</td><td class="n" data-l="Recovered €">'+esc(num(i.recovered))+'</td></tr>').join(''):'<tr><td colspan="10"><div class="empty">No invoices marked as part of the claim yet.</div></td></tr>';
+  $('#tCi tfoot').innerHTML=c.length?'<tr><td colspan="4"><b>Total</b></td><td class="n"><b>'+esc(num(f.invd))+'</b></td><td class="n"><b>'+esc(num(f.unpaid))+'</b></td><td colspan="2"></td><td class="n"><b>'+esc(num(f.claimed))+'</b></td><td class="n"><b>'+esc(num(f.rec))+'</b></td></tr>':'';
+  const qf=$('#qFilt').value;const q=(D.quo||[]).filter(x=>!qf||(qf==='live'?!x.off:x.off));
+  $('#cqT').textContent=(D.quo||[]).length+' · '+eur(f.left)+' still to come';
+  $('#tCq tbody').innerHTML=q.length?q.map(x=>'<tr class="click" data-qedit="'+esc(x.n)+'"'+(x.off?' style="opacity:.7"':'')+'><td class="id" data-l="#">Q'+esc(x.n)+'</td><td data-l="Date" style="white-space:nowrap">'+esc(dmy(x.date))+'</td><td data-l="Supplier">'+esc(x.sup)+'<div class="id">'+esc(x.ref)+'</div></td><td data-l="Scope">'+scopeCell(x)+'</td><td data-l="Status">'+qSel(x)+'</td><td class="n" data-l="Quoted €">'+esc(num(x.total))+'</td><td class="n" data-l="Invoiced €">'+esc(num(x.invd||null))+'</td><td class="n" data-l="Still to come €"><b>'+(x.off?'<span class="id">not counted</span>':esc(num(x.left)))+'</b></td><td data-l="Invoices" class="id">'+x.links.map(i=>'<button class="lnk" data-det="'+esc(i.id)+'">'+esc(i.id)+'</button>').join(', ')+'</td></tr>').join(''):'<tr><td colspan="9"><div class="empty">No quotes here.</div></td></tr>';
+  $('#tCq tfoot').innerHTML='<tr><td colspan="7"><b>Still to come (counted quotes)</b></td><td class="n"><b>'+esc(num(f.left))+'</b></td><td></td></tr>';
+}
+let curQ=null;
+function openQuote(n,claimDefault=true){
+  const x=n!=null?(D.allq||[]).find(q=>String(q.n)===String(n)):null;const f=$('#qdF');curQ={n:x?x.n:null};
+  $('#qdT').textContent=x?'Quote Q'+x.n:'New quote';$('#qdS').textContent=x?x.sup+(x.ref?' · '+x.ref:''):(claimDefault?'Collision 30/10/2026 – Pantaenius claim':'Quote outside the claim');
+  for(const k of ['date','sup','ref','scope','ids','file','notes','src'])f[k].value=x?.[k]||'';
+  for(const k of ['total','net','fee','vat'])f[k].value=x?.[k]??'';
+  f.cq.value=(x?!!x.claim:claimDefault)?'yes':'no';f.cat.value=x?.cat||(claimDefault?'Bow & hull':'Other');f.st.value=x?.st||'Quote received';
+  $('#qdInv').textContent=x?(x.links.length?'Already invoiced: '+eur(x.invd)+' ('+x.links.map(i=>i.id+' '+eur(i.eur)).join(', ')+') · still to come '+(x.off?'not counted':eur(x.left)):'No invoices linked yet.'):'';
+  for(const el of f.elements)if(el.name)el.disabled=!canWrite;$('#qd').showModal();
+}
+async function saveQuote(){
+  const f=$('#qdF');const nb=k=>f[k].value===''?null:r2(Number(f[k].value));
+  const data={date:f.date.value,sup:f.sup.value.trim(),ref:f.ref.value.trim(),cat:f.cat.value,st:f.st.value,scope:f.scope.value.trim(),total:nb('total'),net:nb('net'),fee:nb('fee'),vat:nb('vat'),ids:(f.ids.value.toUpperCase().match(/SF-\d{4}/g)||[]).join(', '),file:f.file.value.trim(),notes:f.notes.value.trim(),src:f.src.value.trim(),claim:f.cq.value==='yes'?CLAIM:''};
+  if(!data.sup||!data.scope){toast('Supplier and scope are needed');return false}
+  const bad=(data.ids?data.ids.split(', '):[]).filter(x=>!D.byId.get(x));if(bad.length){toast('Not in the tracker: '+bad.join(', '));return false}
+  if(curQ.n==null){const n=Math.max(0,...[...QUO.values()].map(y=>y.n||0))+1;await write('quotes/'+n,{...data,n,part:'p0',added:new Date().toISOString(),by:'app'});toast('Quote Q'+n+' added')}
+  else{await write('quotes/'+curQ.n,{...data,edited:new Date().toISOString()},'update');toast('Quote Q'+curQ.n+' saved')}
+  return true;
+}
+async function exportClaim(){
+  const dl=await claude.use('downloads');if(!dl){toast('Downloads are not available here');return}
+  const cv=v=>{const t=v==null?'':String(v);return /[",\n;]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
+  const rows=[['Section','ID','Date','Supplier','Ref','Description','Status','Amount EUR','Already invoiced EUR','Still to come EUR','Balance EUR','Paid by','Claimed EUR','Recovered EUR','Notes']];
+  for(const i of D.cinv)rows.push(['Invoice',i.id,i.date,i.sup,i.no,String(i.notes||'').split(/\. /)[0],i.st,i.eur,'','',i.bal,i.claimPayer||'Owner',i.claimed??'',i.recovered??'',i.notes]);
+  for(const q of D.quo)rows.push(['Quote','Q'+q.n,q.date,q.sup,q.ref,q.scope,q.st,q.total??'',q.invd,q.off?'':q.left,'','','','',q.notes]);
+  const f=claimFigs();rows.push([]);for(const [k,v] of [['Paid by the owner',f.paid],['Invoiced, not yet paid',f.unpaid],['Claimed',f.claimed],['Recovered',f.rec],['Still to recover',f.toRec],['Quoted, still to come',f.left],['Expected total cost',f.exp]])rows.push(['Total',k,'','','','','',v]);
+  const csv='\ufeff'+rows.map(r=>r.map(cv).join(',')).join('\r\n');
+  try{await dl.save({filename:(SET.vessel||'Vessel')+' collision claim '+today()+'.csv',mimeType:'text/csv',data:csv});toast('Claim exported')}catch(e){toast('Export failed: '+errText(e),true)}
+}
+function nextId(){let m=0;for(const i of INV.values()){const n=parseInt(String(i.id).slice(3));if(n>m)m=n}return 'SF-'+String(m+1).padStart(4,'0')}
+const inp=(name,label,val,type,extra)=>'<label'+(extra?.wide?' class="wide"':'')+'>'+label+'<input name="'+name+'" type="'+(type||'text')+'"'+(type==='number'?' step="any"':'')+' value="'+esc(val??'')+'"'+(extra?.req?' required':'')+(extra?.list?' list="'+extra.list+'"':'')+(canWrite?'':' disabled')+'></label>';
+function openDet(id,isNew){
+  const i=isNew?{id:nextId(),st:'Received',ccy:'EUR',fx:1,rec:today(),paid:0,bal:null}:D.byId.get(id);if(!i)return;curInv={id:i.id,isNew};
+  $('#detT').textContent=isNew?'New invoice':i.sup;$('#detS').textContent=i.id+(i.no?' · Invoice '+i.no:'')+(i.date?' · '+dmy(i.date):'');
+  const ps=(D.pBy?.get(i.id)||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const f=isNew?[]:supFindings(i.sup);
+  $('#detB').innerHTML=
+   (isNew?'':'<div class="big"><div><span>Billed</span><b>'+esc(i.ccy||'')+' '+esc(num(i.amt))+'</b></div><div><span>Paid</span><b>'+esc(eur(i.paid))+'</b></div><div><span>Balance</span><b>'+esc(eur(i.bal))+'</b></div></div>'+
+   '<div><span class="alert '+(/^⚠|^Overdue/.test(i.alert)?'w':/^✓/.test(i.alert)?'ok':'')+'">'+esc(i.alert)+'</span><span class="alert '+(/^⚠|^Check/.test(i.dchk)?'w':'ok')+'">Double-pay check: '+esc(i.dchk)+'</span></div>')+
+   '<div><h4>Invoice</h4><div class="fg">'+inp('sup','Supplier',i.sup,'text',{req:1,list:'supList',wide:1})+inp('no','Invoice no.',i.no)+inp('date','Invoice date',i.date,'date',{req:1})+
+   '<label>Category<select name="cat"'+(canWrite?'':' disabled')+'>'+['',...CATS].map(c=>'<option'+(c===(i.cat||'')?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>'+
+   inp('ccy','Currency',i.ccy,'text',{req:1})+inp('amt','Amount billed',i.amt,'number',{req:1})+inp('fx','FX rate to €',i.fx,'number')+inp('eur','Amount € (filled from amount ÷ FX)',i.eur,'number')+inp('due','Due date',i.due,'date')+
+   '<label>Status<select name="st"'+(canWrite?'':' disabled')+'>'+STS.map(s=>'<option'+(s===i.st?' selected':'')+'>'+s+'</option>').join('')+'</select></label>'+
+   inp('rec','Received',i.rec,'date')+inp('appr','Approved by',i.appr)+inp('lang','Language',i.lang)+inp('file','Source file (PDF name)',i.file,'text',{wide:1})+
+   '<label class="wide">Notes<textarea name="notes" rows="3"'+(canWrite?'':' disabled')+'>'+esc(i.notes)+'</textarea></label>'+
+   '<fieldset class="claim wide"'+(canWrite?'':' disabled')+'><legend>Insurance claim</legend><div class="fg">'+
+   '<label>Part of a claim<select name="claim"><option value="">No</option><option'+(i.claim?' selected':'')+' value="'+esc(CLAIM)+'">'+esc(CLAIM)+'</option></select></label>'+
+   '<label>Paid by<select name="claimPayer">'+['Owner','Insurer direct'].map(s=>'<option'+(s===(i.claimPayer||'Owner')?' selected':'')+'>'+s+'</option>').join('')+'</select></label>'+
+   inp('claimed','Claimed from insurer €',i.claimed,'number')+inp('recovered','Recovered from insurer €',i.recovered,'number')+'</div></fieldset>'+
+   '<fieldset class="claim wide"'+(canWrite?'':' disabled')+'><legend>Refit 2026/27</legend><div class="fg">'+
+   inp('refitTask','Refit task (e.g. ELEC-03)',i.refitTask)+inp('refitQuote','Refit quote no. (e.g. 08504)',i.refitQuote)+'</div>'+
+   '<p class="note" style="margin:6px 0 0">Fill either box and the daily task copies this invoice into the Refit Tracker and keeps its status in step.</p></fieldset></div>'+
+   (canWrite?'<div class="acts" style="margin-top:10px"><button class="btn pri" value="save">'+(isNew?'Add invoice':'Save changes')+'</button></div>':'')+'</div>'+
+   (isNew?'':'<div><div class="sec"><h4>Payments · proof: '+esc(i.proof||'none')+'</h4>'+(canWrite?'<button class="btn sm" type="button" data-pay="'+esc(i.id)+'">+ Add payment</button>':'')+'</div>'+
+   (ps.length?'<div class="scroll"><table><thead><tr><th>Date</th><th class="n">Amount €</th><th>Proof</th><th>Reference</th><th>Note</th><th>Check</th></tr></thead><tbody>'+ps.map(p=>'<tr class="click" data-pedit="'+esc(p._id)+'"><td style="white-space:nowrap">'+esc(dmy(p.date))+'</td><td class="n">'+esc(num(p.amt))+'</td><td style="white-space:nowrap">'+esc(p.proof)+'</td><td>'+esc(p.ref)+'</td><td style="font-size:13px;color:var(--mut)">'+esc(p.note)+'</td><td>'+esc(p.chk)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="note">No payment lines.</p>')+'</div>'+
+   '<div><h4>Invoice file</h4>'+(i.file?'<div class="file"><code>'+esc(i.file)+'</code><button class="btn" type="button" data-open="'+esc(i.id)+'">Open PDF</button><button class="btn" type="button" data-reveal="'+esc(i.id)+'">Show in Finder</button></div>'+(desk?.shell?'':'<p class="note" style="margin:6px 0 0">Opening files works in the installed Mac app.</p>'):'<p class="note" style="margin:0">No file recorded.</p>')+'</div>'+
+   (f.length?'<div><h4>Open findings for this supplier</h4>'+f.map(x=>'<div class="box" style="margin-bottom:6px;cursor:pointer" data-fedit="'+esc(x.n)+'"><span class="tag '+esc(x.pr)+'">'+esc(x.pr)+'</span> <b>#'+esc(x.n)+'</b> · '+esc(x.act)+'</div>').join('')+'</div>':''));
+  const F=$('#detF');const fill=()=>{const a=Number(F.amt.value),c=F.ccy.value.trim().toUpperCase(),x=Number(F.fx.value);if(!F.amt.value)return;if(c==='EUR'){F.fx.value=1;F.eur.value=a.toFixed(2)}else if(x>0)F.eur.value=(a/x).toFixed(2)};
+  if(canWrite)for(const k of ['amt','ccy','fx'])F[k].addEventListener('input',fill);
+  if(!$('#det').open)$('#det').showModal();$('#det').scrollTop=0;
+}
+async function saveInv(){
+  const fd=new FormData($('#detF'));const g=k=>String(fd.get(k)??'').trim();const nb=k=>g(k)===''?null:Number(g(k));
+  const data={sup:g('sup'),no:g('no'),date:g('date'),cat:g('cat'),ccy:g('ccy').toUpperCase(),amt:nb('amt'),fx:nb('fx'),eur:nb('eur'),due:g('due'),st:g('st'),rec:g('rec'),appr:g('appr'),lang:g('lang'),file:g('file'),notes:g('notes'),claim:g('claim'),claimPayer:g('claim')?g('claimPayer'):'',claimed:nb('claimed'),recovered:nb('recovered'),refitTask:g('refitTask').toUpperCase(),refitQuote:g('refitQuote')};
+  if(data.ccy==='EUR'&&data.eur==null&&data.amt!=null)data.eur=data.amt;
+  if(data.eur==null&&data.amt!=null&&data.fx)data.eur=r2(data.amt/data.fx);
+  if(!data.sup||!data.date||data.amt==null||data.eur==null){toast('Supplier, date, amount and € amount are needed');return false}
+  const {id,isNew}=curInv;
+  if(isNew){
+    const k=nokey(data.no),dup=D.inv.find(x=>x.sup===data.sup&&((k&&nokey(x.no)===k)||(x.amt===data.amt&&x.ccy===data.ccy&&Math.abs((dnum(x.date)??0)-dnum(data.date))<=10)));
+    if(dup&&!confirmOnce('dup'+dup.id,'Possible duplicate of '+dup.id+' ('+dup.no+', '+dup.ccy+' '+num(dup.amt)+', '+dmy(dup.date)+'). Press Add invoice again to add it anyway.'))return false;
+    await write('invoices/'+id,{...data,id,part:invPart(id),added:new Date().toISOString(),by:'app'});toast(id+' added');
+  }else{await write('invoices/'+id,{...data,edited:new Date().toISOString()},'update');toast(id+' saved')}
+  return true;
+}
+let confirmKey=null;function confirmOnce(k,msg){if(confirmKey===k){confirmKey=null;return true}confirmKey=k;toast(msg,true);return false}
+
+/* ---------- payment dialog ---------- */
+let curPay=null;
+function openPay(invId,pid){
+  const p=pid?PAY.get(pid):null;const i=D.byId.get(p?p.inv:invId);curPay={pid:pid||null};const f=$('#pdF');
+  $('#pdT').textContent=p?'Edit payment line':'Add payment';$('#pdS').textContent=i?i.id+' · '+i.sup+' · '+i.no+' · balance '+eur(i.bal):'';
+  f.date.value=p?.date||today();f.amt.value=p?p.amt:(N(i?.bal)!=null&&i.bal>0?i.bal.toFixed(2):'');f.proof.value=p?.proof||'✓ Confirmed';f.ref.value=p?.ref||'';f.inv.value=p?.inv||i?.id||'';f.note.value=p?.note||'';
+  f.paid.checked=!p;$('#pdPaid').hidden=!!p;$('#pdDel').hidden=!p;$('#pdW').hidden=true;confirmKey=null;
+  for(const el of f.elements)if(el.name)el.disabled=!canWrite;
+  $('#pd').showModal();
+}
+async function savePay(action){
+  const f=$('#pdF'),{pid}=curPay;
+  if(action==='del'){if(!confirmOnce('del'+pid,'Press Delete again to remove this payment line for good.'))return false;await write('payments/'+pid,null,'delete');toast('Payment line deleted');return true}
+  const data={date:f.date.value,amt:r2(Number(f.amt.value)),proof:f.proof.value,ref:f.ref.value.trim(),inv:f.inv.value.trim().toUpperCase(),note:f.note.value.trim()};
+  const i=D.byId.get(data.inv);
+  if(!i){toast('No invoice '+data.inv+' in the tracker');return false}
+  if(!pid){
+    const ps=D.pBy.get(i.id)||[];const w=[];
+    if(ps.some(p=>p.date===data.date&&p.amt===data.amt))w.push('A payment of '+eur(data.amt)+' on '+dmy(data.date)+' is already recorded for '+i.id+'.');
+    if(N(i.eur)!=null&&i.paid+data.amt>i.eur+0.01)w.push('This would take '+i.id+' to '+eur(i.paid+data.amt)+' paid against '+eur(i.eur)+' invoiced – a possible double payment.');
+    if(w.length&&!confirmOnce('pay'+i.id+data.amt+data.date,'')){$('#pdW').textContent=w.join(' ')+' Press Save again to record it anyway.';$('#pdW').hidden=false;return false}
+    const id='pm-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    await write('payments/'+id,{...data,part:newPart(),added:new Date().toISOString(),by:'app'});
+    if(f.paid.checked&&N(i.eur)!=null&&i.eur-(i.paid+data.amt)<=0.01&&i.st!=='Paid')await write('invoices/'+i.id,{st:'Paid'},'update');
+    toast(i.id+' – payment of '+eur(data.amt)+' saved');
+  }else{await write('payments/'+pid,{...data,edited:new Date().toISOString()},'update');toast('Payment line saved')}
+  return true;
+}
+
+/* ---------- finding + ledger dialogs ---------- */
+let curF=null,curL=null;
+function openFind(n){
+  const x=n!=null?FND.get(String(n)):null;const f=$('#fdF');curF={n:x?x.n:null};
+  $('#fdT').textContent=x?'Finding #'+x.n:'New finding';$('#fdS').textContent=x?x.sup:'Number '+(Math.max(0,...D.fnd.map(y=>y.n))+1);
+  f.st.value=x?.st||'Open';f.pr.value=x?.pr||'MEDIUM';f.ver.value=x?.ver||'';f.sup.value=x?.sup||'';f.txt.value=x?.txt||'';f.amt.value=x?.amt||'';f.act.value=x?.act||'';f.src.value=x?.src||'';
+  for(const el of f.elements)if(el.name)el.disabled=!canWrite;$('#fd').showModal();
+}
+async function saveFind(){
+  const f=$('#fdF');const data={st:f.st.value,pr:f.pr.value,ver:f.ver.value,sup:f.sup.value.trim(),txt:f.txt.value.trim(),amt:f.amt.value.trim(),act:f.act.value.trim(),src:f.src.value.trim()};
+  if(!data.sup||!data.txt){toast('Supplier and finding text are needed');return false}
+  if(curF.n==null){const n=Math.max(0,...D.fnd.map(y=>y.n))+1;await write('findings/'+n,{...data,n,part:'p0',added:new Date().toISOString(),by:'app'});toast('Finding #'+n+' added')}
+  else{await write('findings/'+curF.n,{...data,edited:new Date().toISOString()},'update');toast('Finding #'+curF.n+' saved')}
+  return true;
+}
+function openLed(lid){
+  const x=lid?LED.get(lid):null;const f=$('#ldF');curL={lid:lid||null};
+  $('#ldT').textContent=x?'Bank line':'New bank line';$('#ldS').textContent=x?x.ben+' · '+dmy(x.date):'';
+  f.date.value=x?.date||today();f.ben.value=x?.ben||'';f.type.value=x?.type||'Supplier payment';f.ccy.value=x?.ccy||'EUR';f.amt.value=x?.amt??'';f.match.value=x?.match||'✓ Matched';f.ids.value=x?.ids||'';f.ref.value=x?.ref||'';f.vdate.value=x?.vdate||'';f.notes.value=x?.notes||'';f.src.value=x?.src||'';
+  for(const el of f.elements)if(el.name)el.disabled=!canWrite;$('#ld').showModal();
+}
+async function saveLed(){
+  const f=$('#ldF');const data={date:f.date.value,ben:f.ben.value.trim(),type:f.type.value,ccy:f.ccy.value.trim().toUpperCase(),amt:r2(Number(f.amt.value)),match:f.match.value,ids:f.ids.value.trim(),ref:f.ref.value.trim(),vdate:f.vdate.value,notes:f.notes.value.trim(),src:f.src.value.trim()};
+  if(curL.lid==null){const dup=D.led.find(l=>l.ben===data.ben&&l.ccy===data.ccy&&Math.abs(l.amt-data.amt)<=0.02&&Math.abs((dnum(l.date)??0)-dnum(data.date))<=10);
+    if(dup&&!confirmOnce('led'+dup._id,'This bank line looks already recorded ('+dmy(dup.date)+', '+dup.ccy+' '+num(dup.amt)+'). Press Save again to add it anyway.'))return false;
+    const id='ld-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await write('ledger/'+id,{...data,part:newPart(),added:new Date().toISOString(),by:'app'});toast('Bank line added')}
+  else{await write('ledger/'+curL.lid,{...data,edited:new Date().toISOString()},'update');toast('Bank line saved')}
+  return true;
+}
+
+/* ---------- dialogs: submit handling ---------- */
+for(const [dl,fn] of [['#det',saveInv],['#pd',savePay],['#fd',saveFind],['#ld',saveLed],['#qd',saveQuote]]){
+  $(dl+' form').addEventListener('submit',async e=>{
+    const v=e.submitter?.value;if(!v||v==='x')return;e.preventDefault();
+    const b=e.submitter;b.disabled=true;
+    try{if(await fn(v)){const isNewInv=dl==='#det'&&curInv?.isNew;const id=curInv?.id;$(dl).close();if(isNewInv)setTimeout(()=>{compute();if(D.byId.get(id))openDet(id)},400);else if(dl!=='#det'&&$('#det').open&&curInv&&!curInv.isNew)setTimeout(()=>openDet(curInv.id),300)}}
+    catch(err){toast('Not saved: '+errText(err),true)}
+    b.disabled=false;
+  });
+}
+
+/* ---------- import from the Sheet (one time) ---------- */
+function V(c){if(c==null)return null;if(typeof c!=='object')return c;if('number' in c)return c.number;if('date' in c)return c.date;if('value' in c)return V(c.value);return null}
+function unwrap(p){
+  if(p==null)return null;
+  if(typeof p==='string'){const i=p.indexOf('{"verdict');if(i<0)throw new Error('Unexpected reply');p=JSON.parse(p.slice(i).trim().replace(/[^}]*$/,''))}
+  else if(Array.isArray(p?.content))return unwrap(p.content.map(x=>x.text||'').join(''));
+  if(p.verdict&&p.verdict!=='allow')throw new Error(p.detail||p.reason||'Refused');
+  return p.value??p.data??p;
+}
+const read=async(sheet,range)=>{const r=await mcp.callTool(SRV,'read',{ref:{object:'node',id:NODE},container:{kind:'project',id:PROJ},engine:'workbook',payload:{kind:'readCells',sheet,range}});return unwrap(r?.payload??r)};
+async function readRows(sheet,cols,first,last,step,msg){
+  const out={};for(let a=first;a<=last;a+=step){const b=Math.min(a+step-1,last);
+    const parts=await Promise.all(cols.map(c=>read(sheet,c[0]+a+':'+c[1]+b)));
+    parts.forEach((p,k)=>{for(const [r,x] of Object.entries(p.rows||{})){(out[r]??={})[k]=(x||[]).map(V)}});msg()}
+  return out;
+}
+function showSetup(refresh){for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!=='v-setup';
+  if(refresh){$('#impH').textContent='Refresh from the Sheet';$('#impP').textContent='Replaces the app\'s invoices, payments, bank lines and findings with the Invoice Control Tracker sheet as it is now (last import '+dmy((META?.importedAt||'').slice(0,10))+' '+(META?.importedAt||'').slice(11,16)+' UTC). Anything changed in the app since then is overwritten, and lines removed from the sheet are removed here. Takes a few minutes; keep the window open.';$('#impGo').textContent='Refresh from the Sheet';$('#impBack').hidden=false}
+  else{$('#sync').textContent='The invoice database is empty – restore it from the latest backup (see below).'}}
+async function runImport(){
+  const btn=$('#impGo'),msg=t=>$('#impMsg').textContent=t;btn.disabled=true;importing=true;
+  try{
+    mcp=mcp||await claude.use('mcp');if(!mcp)throw new Error('The Claude Docs connection is not available here – open the app in the Claude desktop app');
+    let n=0;const tick=()=>msg('Reading the Sheet… part '+(++n)+' of 60');
+    const inv=await readRows('Invoices',[['A','H'],['K','L'],['P','Q'],['U','X']],2,1001,100,tick);
+    const pay=await readRows('Payments',[['A','A'],['D','H']],2,1201,100,tick);
+    const led=await readRows('Transaction Ledger',[['A','F'],['H','M']],2,601,100,tick);
+    const fnd=await readRows('Findings',[['A','H']],2,201,40,tick);
+    const res=await readRows('Resolved',[['A','H']],2,401,25,tick);
+    const docs=[];
+    for(const [r,c] of Object.entries(inv)){const a=c[0]||[],k=c[1]||[],p=c[2]||[],u=c[3]||[];if(!a[0]||!a[2])continue;const id=String(a[0]);
+      docs.push(['invoices/'+id,{id,date:a[1]||'',sup:String(a[2]),no:a[3]==null?'':String(a[3]).replace(/^'/,''),cat:a[4]||'',ccy:a[5]||'',amt:N(a[6]),eur:N(a[7]),due:k[0]||'',st:k[1]||'',notes:p[0]||'',fx:N(p[1]),rec:u[0]||'',appr:u[1]||'',lang:u[2]||'',file:u[3]||'',row:+r,part:invPart(id)}])}
+    for(const [r,c] of Object.entries(pay)){const a=c[0]||[],d=c[1]||[];if(!d[3])continue;docs.push(['payments/ps-'+r,{date:a[0]||'',amt:N(d[0]),proof:d[1]||'',ref:d[2]==null?'':String(d[2]),inv:String(d[3]),note:d[4]||'',row:+r,part:'p'+Math.floor(+r/500)}])}
+    for(const [r,c] of Object.entries(led)){const a=c[0]||[],h=c[1]||[];if(!a[1])continue;docs.push(['ledger/ls-'+r,{date:a[0]||'',ben:String(a[1]),type:a[2]||'',ccy:a[3]||'',amt:N(a[4]),match:a[5]||'',ids:h[0]||'',notes:h[1]||'',ref:h[2]==null?'':String(h[2]),vdate:h[3]||'',matched:h[4]==null?'':String(h[4]),src:h[5]||'',row:+r,part:'p0'}])}
+    for(const [tab,rows] of [['Resolved',res],['Findings',fnd]])for(const [r,c] of Object.entries(rows)){const a=c[0]||[];if(a[2]==null||a[3]==null)continue;const nn=Number(a[2]);if(!nn)continue;
+      docs.push(['findings/'+nn,{n:nn,st:tab==='Resolved'?'Resolved':(a[0]||'Open'),pr:a[1]||'',sup:String(a[3]),txt:a[4]||'',amt:a[5]==null?'':String(a[5]),act:a[6]||'',src:a[7]||'',tab,part:'p0'}])}
+    const keep=new Set(docs.map(d=>d[0]));const stale=[];
+    for(const [col,map] of Object.entries(STORE))for(const [id,d] of map)if(d.by!=='app'&&!keep.has(col+'/'+id))stale.push(col+'/'+id);
+    let done=0;const q=[...docs];
+    await Promise.all(Array.from({length:6},async()=>{while(q.length){const [path,data]=q.shift();await write(path,data);if(++done%25===0)msg('Saving into the app… '+done+' of '+docs.length)}}));
+    for(const p of stale){await write(p,null,'delete');}
+    await write('meta/app',{importedAt:new Date().toISOString(),counts:{invoices:docs.filter(d=>d[0].startsWith('invoices/')).length,docs:docs.length,removed:stale.length},source:SHEET_URL,previous:META?.importedAt||null});
+    btn.disabled=false;$('#impBack').hidden=true;msg('Done – '+docs.length+' records imported'+(stale.length?', '+stale.length+' old lines removed':'')+'.');toast('Import finished – the app now holds the tracker',true);
+    importing=false;location.hash='#to-pay';afterLoad();route();
+  }catch(e){importing=false;msg('Import stopped: '+errText(e)+'. Press Import again – records already saved are simply written again.');btn.disabled=false}
+}
+
+/* ---------- export ---------- */
+async function exportCsv(){
+  const dl=await claude.use('downloads');if(!dl){toast('Downloads are not available here');return}
+  const q=v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const rows=[['Invoice ID','Invoice date','Supplier','Invoice no.','Category','Currency','Amount billed','Amount €','Paid €','Balance €','Due date','Status','Alerts','Double-pay check','Payment proof','Notes','FX rate','Last paid','No. of payments','Received','Approved by','Language','Source file'],
+    ...D.inv.slice().sort((a,b)=>a.id.localeCompare(b.id)).map(i=>[i.id,i.date,i.sup,i.no,i.cat,i.ccy,i.amt,i.eur,i.paid,i.bal,i.due,i.st,i.alert,i.dchk,i.proof,i.notes,i.fx,i.last,i.npay,i.rec,i.appr,i.lang,i.file])];
+  const rp=[['Payment date','Supplier','Invoice no.','Amount €','Proof','Reference','Invoice ID','Note','Check'],...D.pays.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(p=>[p.date,p.sup,D.byId.get(p.inv)?.no||'',p.amt,p.proof,p.ref,p.inv,p.note,p.chk])];
+  const csv=r=>'﻿'+r.map(x=>x.map(q).join(',')).join('\n');
+  try{await dl.save({filename:(SET.vessel||'Vessel')+' invoices '+today()+'.csv',data:csv(rows)});await dl.save({filename:(SET.vessel||'Vessel')+' payments '+today()+'.csv',data:csv(rp)})}catch(e){toast('Export cancelled')}
+}
+
+/* ---------- files on the Mac ---------- */
+const ICL='~/Library/Mobile Documents/com~apple~CloudDocs/Starfall/04 Finance/';
+const PDF_DIRS=[ICL+'Invoices/INV (TOTAL)/',ICL+'Invoices/INV - To Approve/',ICL+'Quotes/QT (TOTAL)/','~/Desktop/INV (TOTAL)/','~/Desktop/INV - To Approve/'];
+function openQuoteFile(n){const q=[...QUO.values()].find(x=>String(x.n)===String(n));if(!q?.file){toast('No PDF recorded for this quote');return}return openPdf(q.file,false)}
+async function openFile(id,reveal){
+  const i=D.byId.get(id);if(!i?.file)return;return openPdf(i.file,reveal)}
+async function openPdf(file,reveal){if(!file)return;
+  if(!desk?.shell||!desk?.fs){toast('Open the installed Mac app to open invoice files');return}
+  try{let p=null;for(const d of PDF_DIRS)if(await desk.fs.exists(d+file)){p=d+file;break}
+    if(!p){toast('File not found in INV (TOTAL), INV - To Approve or QT (TOTAL)');return}
+    await (reveal?desk.shell.showItemInFolder(p):desk.shell.openPath(p));
+  }catch(e){const m=String(e?.message||e);toast(/^EPERM/.test(m)?'File access is off – allow it in the app’s Permissions to open invoices':'Could not open the file: '+m)}
+}
+
+/* ---------- PDF report ---------- */
+function buildReport(o){
+  const t=today(),tb=(head,rows,foot)=>'<table><thead><tr>'+head.map(h=>'<th'+(h.startsWith('#')?' class="n"':'')+'>'+esc(h.replace(/^#/,''))+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody>'+(foot?'<tfoot>'+foot+'</tfoot>':'')+'</table>';
+  const td=(v,n)=>'<td'+(n?' class="n"':'')+'>'+esc(v)+'</td>';
+  let x='<h1>'+esc(vname()||'Invoice')+' – Invoice Report</h1><p class="rsub">'+esc([SET.flag?SET.flag+' flag':'',SET.classSoc,SET.owner,'prepared '+dmy(t)+(SET.captain?' by Capt. '+SET.captain:'')].filter(Boolean).join(' · '))+'</p>';
+  x+='<div class="rfig">'+['f1','f2','f3','f3v'].map(id=>'<div><span>'+esc($('#'+id).parentElement.querySelector('span').textContent.replace(/ ·.*| ›/g,''))+'</span><b>'+esc($('#'+id).textContent)+'</b>'+esc($('#'+id+'s').textContent)+'</div>').join('')+'</div>';
+  if(o.pay){const l=D.inv.filter(i=>i.st!=='Paid'&&N(i.bal)!=null&&i.bal>0.005).sort((a,b)=>(daysTo(a.due)??9e9)-(daysTo(b.due)??9e9));
+    x+='<h2>Invoices to Pay ('+l.length+')</h2>'+tb(['Supplier','Invoice no.','Invoice date','Due','#Billed','#Balance €','Status','Tracker ID'],l.map(i=>{const d=daysTo(i.due);return '<tr>'+td(i.sup)+td(i.no)+td(dmy(i.date))+td(i.due?dmy(i.due)+(d<0?' ('+(-d)+'d overdue)':''):'–')+td(i.ccy+' '+num(i.amt),1)+td(num(i.bal),1)+td(i.st)+td(i.id)+'</tr>'}),'<tr><td colspan="5">Total to pay</td>'+td(eur(l.reduce((s,i)=>s+i.bal,0)),1)+'<td colspan="2"></td></tr>')}
+  if(o.mr){const l=D.fnd.filter(MR);x+='<h2>Money to Recover ('+l.length+')</h2>'+tb(['Supplier','#Amount','What happened','Next step','Status'],l.map(f=>'<tr>'+td(f.sup)+td(f.amt,1)+td(String(f.txt).split(/ Update \d/)[0].slice(0,260)+(String(f.txt).length>260?'…':''))+td(f.act)+td(f.st)+'</tr>'))}
+  if(o.fnd){const l=D.fnd.filter(f=>f.st!=='Resolved').sort((a,b)=>(({HIGH:0,MEDIUM:1,LOW:2})[a.pr]??3)-(({HIGH:0,MEDIUM:1,LOW:2})[b.pr]??3));x+='<h2>Open Findings ('+l.length+')</h2>'+tb(['#','Priority','Supplier','#Amount','Action needed','Status'],l.map(f=>'<tr>'+td(f.n)+td(f.pr)+td(f.sup)+td(f.amt,1)+td(f.act)+td(f.st)+'</tr>'))}
+  if(o.pm){const from=dnum(t)-30;const l=D.pays.filter(p=>dnum(p.date)!=null&&dnum(p.date)>=from).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    x+='<h2>Payments in the Last 30 Days ('+l.length+')</h2>'+tb(['Date','Supplier','Invoice no.','#Amount €','Proof','Reference'],l.map(p=>'<tr>'+td(dmy(p.date))+td(p.sup)+td(D.byId.get(p.inv)?.no||p.inv)+td(num(p.amt),1)+td(p.proof)+td(p.ref)+'</tr>'),'<tr><td colspan="3">Total</td>'+td(eur(l.reduce((s,p)=>s+(N(p.amt)||0),0)),1)+'<td colspan="2"></td></tr>')}
+  if(o.cl){const f=claimFigs();
+    x+='<h2>Collision Claim – MV Maersk Cyprus, 30/10/2026 ('+esc(SET.insurer||'Pantaenius')+')</h2><div class="rfig r3">'+[['Paid by the owner',f.paid],['Invoiced, not yet paid',f.unpaid],['Recovered from Pantaenius',f.rec],['Still to recover',f.toRec],['Quoted, still to come',f.left],['Expected total cost',f.exp]].map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(eur(v))+'</b></div>').join('')+'</div>';
+    x+=tb(['Tracker ID','Date','Supplier','Invoice no.','#Amount €','Status','Paid by','#Claimed €','#Recovered €'],D.cinv.map(i=>'<tr>'+td(i.id)+td(dmy(i.date))+td(i.sup)+td(i.no)+td(num(i.eur),1)+td(i.st)+td(i.claimPayer||'Owner')+td(num(i.claimed),1)+td(num(i.recovered),1)+'</tr>'),'<tr><td colspan="4">Total invoiced</td>'+td(eur(f.invd),1)+'<td colspan="4"></td></tr>');
+    x+='<h2>Quotes and Estimates</h2>'+tb(['#','Date','Supplier','Scope','Status','#Quoted €','#Already invoiced €','#Still to come €'],D.quo.map(q=>'<tr>'+td('Q'+q.n)+td(dmy(q.date))+td(q.sup)+td(q.scope)+td(q.st)+td(num(q.total),1)+td(num(q.invd||null),1)+td(q.off?'not counted':num(q.left),1)+'</tr>'),'<tr><td colspan="7">Still to come</td>'+td(eur(f.left),1)+'</tr>')}
+  x+='<p class="rfoot">From the Invoice Tracker, '+dmy(t)+'. Amounts in € use the ECB rate of the invoice date; non-EUR invoices are paid in their own currency.</p>';
+  $('#report').innerHTML=x;
+}
+
+/* ---------- events ---------- */
+function route(){const h=(location.hash||(canWrite?'#to-pay':'#owner')).slice(1);if(!META&&INV.size===0&&db)return showSetup();
+  const v=['to-pay','owner','claim','quotes','settings','findings','invoices','payments','ledger','checks','suppliers'].includes(h)?h:'to-pay';
+  for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!=='v-'+v;
+  document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v))}
+addEventListener('hashchange',route);
+document.addEventListener('click',e=>{const m=e.target.closest('[data-more]');if(!m)return;e.stopPropagation();e.preventDefault();const td=m.closest('td');for(const el of td.querySelectorAll('.scS,.scF'))el.hidden=!el.hidden},true);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-pay],[data-det],[data-open],[data-reveal],[data-supinv],[data-pedit],[data-fedit],[data-ledit],[data-qedit],[data-qopen],[data-qform]');if(!t||t.tagName==='SELECT')return;
+  if(t.dataset.qopen){openQuoteFile(t.dataset.qopen);return}
+  if(t.dataset.qform){openPdf((t.closest('form')?.elements.file?.value||'').trim(),false);return}
+  if(t.dataset.pay){openPay(t.dataset.pay)}
+  else if(t.dataset.det)openDet(t.dataset.det);
+  else if(t.dataset.open)openFile(t.dataset.open,false);
+  else if(t.dataset.reveal)openFile(t.dataset.reveal,true);
+  else if(t.dataset.pedit){if(canWrite)openPay(null,t.dataset.pedit)}
+  else if(t.dataset.fedit){openFind(t.dataset.fedit)}
+  else if(t.dataset.ledit){openLed(t.dataset.ledit)}
+  else if(t.dataset.qedit){openQuote(t.dataset.qedit)}
+  else if(t.dataset.supinv){$('#q').value=t.dataset.supinv;$('#sFilt').value='';shown=60;renderAll();location.hash='#invoices'}});
+document.addEventListener('change',async e=>{const t=e.target;if(t.classList.contains('pill'))t.dataset.v=t.value;
+  try{if(t.dataset.st){t.disabled=true;await write('invoices/'+t.dataset.st,{st:t.value,edited:new Date().toISOString()},'update');toast(t.dataset.st+' set to '+t.value)}
+      if(t.dataset.qs){t.disabled=true;await write('quotes/'+t.dataset.qs,{st:t.value,edited:new Date().toISOString()},'update');toast('Quote Q'+t.dataset.qs+' set to '+t.value)}
+      if(t.dataset.fs){t.disabled=true;await write('findings/'+t.dataset.fs,{st:t.value,edited:new Date().toISOString()},'update');toast('Finding #'+t.dataset.fs+' set to '+t.value)}}
+  catch(err){toast('Not saved: '+errText(err),true);render()}finally{t.disabled=false}});
+$('#q').oninput=()=>{shown=60;renderAll()};$('#sFilt').onchange=()=>{shown=60;renderAll()};$('#more').onclick=()=>{shown+=100;renderAll()};
+$('#pq').oninput=()=>{pshown=100;renderPm()};$('#pFilt').onchange=()=>{pshown=100;renderPm()};$('#pmore').onclick=()=>{pshown+=200;renderPm()};
+$('#lq').oninput=()=>{lshown=100;renderLed()};$('#lFilt').onchange=()=>{lshown=100;renderLed()};$('#lmore').onclick=()=>{lshown+=200;renderLed()};
+$('#fFilt').onchange=renderFind;$('#sq').oninput=renderSup;$('#sSort').onchange=renderSup;$('#cFilt').onchange=renderChecks;
+$('#newInv').onclick=()=>openDet(null,true);$('#newQuo').onclick=()=>openQuote(null,location.hash!=='#quotes');$('#newQuo2').onclick=()=>openQuote(null);$('#newQuo3').onclick=()=>openQuote(null,false);$('#qFilt').onchange=renderClaim;
+$('#newFind').onclick=()=>openFind(null);$('#newLed').onclick=()=>openLed(null);
+$('#setF').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;const data={};for(const el of f.elements)if(el.name)data[el.name]=el.value.trim();data.edited=new Date().toISOString();
+  $('#setSave').disabled=true;try{await write('meta/settings',{...SET,...data});toast('Settings saved');$('#setMsg').textContent='Saved '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}catch(err){toast('Not saved: '+errText(err),true)}$('#setSave').disabled=false});
+$('#impGo').onclick=runImport;$('#impBtn').onclick=()=>showSetup(true);$('#impBack').onclick=()=>route();
+$('#pdfBtn').onclick=()=>$('#rd').showModal();
+$('#rdF').addEventListener('submit',e=>{if(e.submitter?.value!=='go')return;e.preventDefault();const f=$('#rdF');buildReport({pay:f.pay.checked,mr:f.mr.checked,fnd:f.fnd.checked,pm:f.pm.checked,cl:f.cl.checked});$('#rd').close();
+  reportPdf()});
+const loadJs=src=>new Promise((res,rej)=>{if(document.querySelector('script[src="'+src+'"]'))return res();const el=document.createElement('script');el.src=src;el.onload=res;el.onerror=()=>rej(new Error('PDF tools could not load'));document.head.appendChild(el)});
+const pdfT=v=>String(v??'').replace(/\u00a0/g,' ').replace(/€\s*/g,'€ ').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/→/g,'->').replace(/[^\x00-\xff–—•×°€]/g,'').trim();
+async function reportPdf(){
+  toast('Creating PDF…');
+  try{
+    await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+    const dl=await claude.use('downloads');if(!dl)throw new Error('downloads are not available here');
+    const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),M=14;let y=16;
+    const SKY=[79,179,232],SKI=[11,34,56],TILE=[132,202,239],INK=[16,34,58],MUT=[90,107,128],LINE=[223,231,239],CARD=[245,249,252],HOT=[184,56,10],VER=[138,90,0];
+    const need=h=>{if(y+h>H-16){doc.addPage();y=16}};
+    const txt=(t,size,style,col,gap,x0,w0)=>{doc.setFont('helvetica',style);doc.setFontSize(size);doc.setTextColor(...col);const L=doc.splitTextToSize(pdfT(t),w0||W-2*M);need(L.length*size*0.42+1);doc.text(L,x0||M,y+size*0.35);y+=L.length*size*0.42+(gap||2)};
+    /* header band like the app */
+    const tiles=[['f1'],['f2','hot'],['f3','hot'],['f3v','ver'],['f4'],['f5'],['f6']].map(([id,k])=>{const b=$('#'+id),lab=(b.parentElement.querySelector('span')||{}).textContent||'';return {l:pdfT(lab.replace(/ ›/g,'')),v:pdfT(b.textContent),s:pdfT(($('#'+id+'s')||{}).textContent),k}});
+    const tg=3,tw4=(W-2*M-3*tg)/4,th=19,bandH=40+2*th+tg;
+    doc.setFillColor(...SKY);doc.rect(0,0,W,bandH,'F');
+    doc.setTextColor(...SKI);doc.setFont('helvetica','bold');doc.setFontSize(22);doc.text(pdfT((SET.vessel?SET.vessel+' ':'')+'Invoice Tracker'),M,17);
+    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(pdfT($('#vline').textContent),M,24);
+    doc.text(pdfT('Report: '+new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+'   |   '+$('#sync').textContent),M,29);
+    tiles.forEach((t,n)=>{const r=n<4?0:1,c=n<4?n:n-4,cw=r===0?tw4:(W-2*M-2*tg)/3,x=M+c*(cw+tg),yy=35+r*(th+tg);
+      doc.setFillColor(...TILE);doc.roundedRect(x,yy,cw,th,2.5,2.5,'F');
+      doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...SKI);doc.text(doc.splitTextToSize(t.l,cw-5)[0]||'',x+3,yy+5);
+      doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(...(t.k==='hot'?HOT:t.k==='ver'?VER:SKI));doc.text(t.v||'–',x+3,yy+12);
+      if(t.s){doc.setFont('helvetica','normal');doc.setFontSize(6.8);doc.setTextColor(...SKI);doc.text(doc.splitTextToSize(t.s,cw-5)[0]||'',x+3,yy+16.5)}});
+    y=bandH+8;
+    let first=true;
+    for(const el of $('#report').children){
+      if(el.tagName==='H1'||el.classList.contains('rsub'))continue;
+      if(el.classList.contains('rfig')&&first){first=false;continue}
+      if(el.tagName==='H2'){y+=3;need(14);doc.setFillColor(...SKY);doc.rect(M,y,1.2,5.2,'F');txt(el.textContent,12.5,'bold',INK,2,M+3.5,W-2*M-3.5)}
+      else if(el.classList.contains('rfoot')){y+=3;txt(el.textContent,7.5,'normal',MUT,1)}
+      else if(el.classList.contains('rfig')){
+        const boxes=[...el.children].map(d=>{const sp=d.querySelector('span'),b=d.querySelector('b');return [pdfT(sp?.textContent),pdfT(b?.textContent)]});
+        const cols=3,gap=3,bw=(W-2*M-gap*(cols-1))/cols,bh=14;
+        for(let k=0;k<boxes.length;k+=cols){need(bh+2);boxes.slice(k,k+cols).forEach((bx,jj)=>{const x=M+jj*(bw+gap);doc.setFillColor(...CARD);doc.setDrawColor(...LINE);doc.setLineWidth(.3);doc.roundedRect(x,y,bw,bh,2,2,'FD');
+          doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...MUT);doc.text(doc.splitTextToSize(bx[0],bw-5)[0]||'',x+3,y+5);
+          doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(...INK);doc.text(bx[1],x+3,y+11)});y+=bh+gap}
+        y+=2}
+      else if(el.tagName==='TABLE'){
+        const ths=[...el.querySelectorAll('thead th')],right={};
+        const bw=t=>{doc.setFont('helvetica','bold');doc.setFontSize(7.8);return doc.getTextWidth(pdfT(t))+2*1.6+0.8};
+        ths.forEach((t,i)=>{if(!t.classList.contains('n'))return;let w=bw(t.textContent);
+          for(const tr of el.querySelectorAll('tbody tr,tfoot tr')){let c=0;for(const td of tr.children){const sp=td.colSpan||1;if(c===i&&sp===1)w=Math.max(w,bw(td.textContent));c+=sp}}
+          right[i]={halign:'right',cellWidth:Math.min(w,45)}});
+        const rowOf=tr=>[...tr.children].map(c=>({content:pdfT(c.textContent),colSpan:c.colSpan||1,styles:c.classList.contains('n')?{halign:'right'}:{}}));
+        doc.autoTable({startY:y,margin:{left:M,right:M,bottom:18},head:[ths.map((t,i)=>({content:pdfT(t.textContent),styles:right[i]?{halign:'right'}:{}}))],
+          body:[...el.querySelectorAll('tbody tr')].map(rowOf),foot:[...el.querySelectorAll('tfoot tr')].map(rowOf),
+          columnStyles:right,theme:'plain',styles:{font:'helvetica',fontSize:7.8,cellPadding:1.6,textColor:INK,overflow:'linebreak'},
+          headStyles:{fontStyle:'bold',textColor:MUT,fillColor:CARD},footStyles:{fontStyle:'bold',textColor:INK},
+          didDrawCell:d=>{if(d.section==='body'){doc.setDrawColor(...LINE);doc.setLineWidth(.25);doc.line(d.cell.x,d.cell.y+d.cell.height,d.cell.x+d.cell.width,d.cell.y+d.cell.height)}
+            if(d.section==='foot'){doc.setDrawColor(...INK);doc.setLineWidth(.4);doc.line(d.cell.x,d.cell.y,d.cell.x+d.cell.width,d.cell.y)}}});
+        y=doc.lastAutoTable.finalY+4}
+    }
+    const n=doc.getNumberOfPages(),mm=String(SET.mmsi||'').replace(/^(\d{3})(\d{3})(\d{3})$/,'$1 $2 $3');
+    for(let i=1;i<=n;i++){doc.setPage(i);doc.setDrawColor(220,220,220);doc.setLineWidth(.2);doc.line(M,H-12,W-M,H-12);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(110,110,110);
+      if(SET.officialNo)doc.text('Official No. '+SET.officialNo,M,H-7.5);if(mm)doc.text('MMSI '+mm,W/2,H-7.5,{align:'center'});doc.text('Page '+i+' of '+n,W-M,H-7.5,{align:'right'})}
+    const fn=new Date().toLocaleDateString('en-CA')+' - '+(SET.vessel||'Vessel')+' - Invoice Report.pdf';
+    await dl.save({filename:fn,mimeType:'application/pdf',data:doc.output('arraybuffer')});
+    toast('✓ PDF saved to Downloads – '+fn);
+  }catch(e){console.error('report pdf',e);toast('PDF not created: '+errText(e),true)}
+}
+for(const d of ['#det','#pd','#fd','#ld','#qd'])$(d).addEventListener('click',e=>{if(e.target===$(d))$(d).close()});
+
+/* ---------- start ---------- */
+route();
+(async()=>{
+  db=await claude.use('db');
+  if(!db){$('#sync').textContent='The invoice database is not available in this window – open the app in the Claude desktop app.';return}
+  const user=await claude.use('user');const w=await user?.can?.('data.write');if(w===false){canWrite=false;for(const el of $('#setF').elements)el.disabled=true;$('#ro').hidden=false;for(const b of ['#newInv','#newFind','#newLed','#newQuo','#newQuo2','#newQuo3'])$(b).hidden=true}
+  subscribe();
+  claude.use('mcp').then(m=>{mcp=m}).catch(()=>{});
+})();
+function drawIcon(){
+  const S=256,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');
+  const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
+  const m=18,t=S-2*m,R=52;
+  // tile with soft drop shadow
+  g.save();g.shadowColor='rgba(0,0,0,.38)';g.shadowBlur=14;g.shadowOffsetY=6;
+  rr(m,m,t,t,R);const bg=g.createLinearGradient(0,m,0,S-m);bg.addColorStop(0,'#7fd0f6');bg.addColorStop(.55,'#3ea2dd');bg.addColorStop(1,'#1a74b4');g.fillStyle=bg;g.fill();g.restore();
+  g.save();rr(m,m,t,t,R);g.clip();
+  // light glow top-left
+  const rg=g.createRadialGradient(70,50,10,70,50,170);rg.addColorStop(0,'rgba(255,255,255,.35)');rg.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=rg;g.fillRect(0,0,S,S);
+  g.restore();
+  // back invoice sheet (stack)
+  g.save();g.translate(130,120);g.rotate(-0.17);
+  g.shadowColor='rgba(16,34,58,.35)';g.shadowBlur=10;g.shadowOffsetY=4;
+  rr(-58,-74,116,148,12);g.fillStyle='#dbe8f3';g.fill();g.restore();
+  // front invoice sheet
+  g.save();g.translate(140,114);g.rotate(-0.04);
+  g.shadowColor='rgba(16,34,58,.45)';g.shadowBlur=14;g.shadowOffsetY=6;
+  rr(-58,-74,116,148,12);const sg=g.createLinearGradient(0,-74,0,74);sg.addColorStop(0,'#ffffff');sg.addColorStop(1,'#e9f1f8');g.fillStyle=sg;g.fill();g.shadowColor='transparent';
+  // folded corner
+  g.fillStyle='#c4d6e6';g.beginPath();g.moveTo(36,-74);g.lineTo(58,-52);g.lineTo(40,-52);g.quadraticCurveTo(36,-52,36,-56);g.closePath();g.fill();
+  g.fillStyle='#10223a';rr(-40,-52,52,10,5);g.fill();
+  g.fillStyle='#c9d8e6';for(const y of[-26,-8,10]){rr(-40,y,80,7,3.5);g.fill()}
+  g.fillStyle='#10223a';rr(-40,34,34,10,5);g.fill();rr(14,34,26,10,5);g.fill();
+  g.restore();
+  // dark wave over sheet foot
+  g.save();rr(m,m,t,t,R);g.clip();
+  const wg=g.createLinearGradient(0,186,0,S-m);wg.addColorStop(0,'#132b48');wg.addColorStop(1,'#0a1a2c');g.fillStyle=wg;
+  g.beginPath();g.moveTo(m,196);g.bezierCurveTo(70,184,118,206,166,194);g.bezierCurveTo(198,186,226,192,S-m,188);g.lineTo(S-m,S-m);g.lineTo(m,S-m);g.closePath();g.fill();
+  g.strokeStyle='rgba(127,208,246,.35)';g.lineWidth=2;g.beginPath();g.moveTo(m,196);g.bezierCurveTo(70,184,118,206,166,194);g.bezierCurveTo(198,186,226,192,S-m,188);g.stroke();
+  g.restore();
+  // orange tick badge with depth
+  g.save();g.shadowColor='rgba(0,0,0,.4)';g.shadowBlur=10;g.shadowOffsetY=4;
+  g.beginPath();g.arc(190,182,33,0,Math.PI*2);const og=g.createLinearGradient(0,149,0,215);og.addColorStop(0,'#ffa04d');og.addColorStop(1,'#e8600a');g.fillStyle=og;g.fill();g.restore();
+  g.beginPath();g.arc(190,182,33,0,Math.PI*2);g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=2;g.stroke();
+  g.save();g.shadowColor='rgba(120,40,0,.45)';g.shadowBlur=3;g.shadowOffsetY=2;
+  g.strokeStyle='#ffffff';g.lineWidth=9;g.lineCap='round';g.lineJoin='round';
+  g.beginPath();g.moveTo(176,183);g.lineTo(186,193);g.lineTo(205,171);g.stroke();g.restore();
+  // top rim highlight on tile
+  g.save();rr(m+1,m+1,t-2,t-2,R-1);g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=2;g.stroke();g.restore();
+  return c.toDataURL('image/png');
+}
+/* Mac app: remember the window's size and position between launches (kept on this computer) */
+function rememberWindow(dt){
+  const w=dt.window,K='invoiceTracker.window';if(!w||!w.getBounds||!w.setBounds)return;
+  const ok=b=>b&&b.width>=480&&b.height>=360;
+  let s=null;try{s=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}
+  let last=s?JSON.stringify(s):'';
+  if(ok(s)){
+    const sc=window.screen,L=sc.availLeft||0,T=sc.availTop||0,W=sc.availWidth,H=sc.availHeight;
+    const b={width:Math.min(s.width,W),height:Math.min(s.height,H)};
+    if(s.x>=L-20&&s.y>=T-20&&s.x+b.width<=L+W+20&&s.y+b.height<=T+H+20){b.x=s.x;b.y=s.y}
+    w.setBounds(b).catch(()=>{});
+  }
+  let t=0;const save=()=>{clearTimeout(t);t=setTimeout(async()=>{try{const b=await w.getBounds();if(!ok(b))return;const j=JSON.stringify({x:b.x,y:b.y,width:b.width,height:b.height});if(j!==last){last=j;try{localStorage.setItem(K,j)}catch(e){}}}catch(e){}},500)};
+  addEventListener('resize',save);setInterval(save,4000);addEventListener('pagehide',save);
+}
+(async()=>{try{const dt=await claude.use('desktop');if(!dt)return;desk=dt;if(dt.app&&dt.app.dock){dt.app.dock.setIcon(drawIcon()).catch(()=>{});rememberWindow(dt);return}
+  if(!dt.install||await dt.install.state()!=='available')return;
+  const b=document.createElement('button');b.className='btn';b.textContent='Install as Mac app';document.querySelector('.hb').appendChild(b);
+  b.onclick=async()=>{const r=await dt.install.request().catch(()=>'failed');if(r==='installed'){b.remove();toast('Installing – it will appear in your Applications')}}}catch(e){}})();
+}
+</script>
+<script>
+/* Backup data button – saves a full JSON copy of this app's database (added 12/12/2026) */
+(()=>{const APP="Invoice Tracker",COLS=["invoices", "payments", "ledger", "findings", "quotes", "meta"];
+const b=document.createElement('button');b.type='button';b.textContent='Back up data';b.title='Save a full copy of this app’s data (JSON file)';
+b.style.cssText='position:fixed;left:10px;bottom:10px;z-index:50;font:500 11px/1.2 system-ui,-apple-system,sans-serif;padding:4px 9px;border-radius:7px;border:1px solid rgba(128,128,128,.35);background:transparent;color:inherit;opacity:.5;cursor:pointer';
+b.onmouseenter=()=>b.style.opacity='1';b.onmouseleave=()=>b.style.opacity='.5';
+const reset=()=>setTimeout(()=>{b.textContent='Back up data';b.disabled=false},20000);
+b.onclick=async()=>{b.disabled=true;b.textContent='Backing up…';
+  try{const db=await claude.use('db'),dl=await claude.use('downloads');
+    if(!db||!dl)throw new Error('not available in this window');
+    const out={app:APP,exportedAt:new Date().toISOString(),counts:{},collections:{}};let n=0;
+    for(const c of COLS){const s=await db.collection(c).get();const o={};(s.docs||[]).forEach(d=>{o[d.id]=d.data()});out.collections[c]=o;out.counts[c]=Object.keys(o).length;n+=out.counts[c]}
+    const day=new Date().toLocaleDateString('en-CA');
+    await dl.save({filename:day+' - Starfall - '+APP+' backup.json',mimeType:'application/json',data:JSON.stringify(out,null,1)});
+    b.textContent='✓ Backup saved – '+n+' records';b.style.opacity='1';
+  }catch(e){b.textContent='Backup not saved';console.error('Backup',e)}
+  reset()};
+const add=()=>document.body.appendChild(b);document.body?add():addEventListener('DOMContentLoaded',add);
+})();
+</script>
+</body>
+</html>

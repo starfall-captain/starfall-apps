@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Import into Supabase | Starfall apps</title>
+<link rel="icon" href="maintenance/logo.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="shared/sb.js?v=2" data-prefix="ml_"></script>
+<style>
+body{margin:0;background:#f3f5f5;color:#0f1e22;font:16px/1.5 system-ui,sans-serif}
+header{background:#0b4f5c;color:#fff;padding:18px 20px}h1{margin:0;font-size:24px}
+main{max-width:720px;margin:0 auto;padding:20px}
+.card{background:#fff;border-radius:12px;padding:18px;margin:0 0 16px;box-shadow:0 1px 3px rgb(0 0 0/.08)}
+button,label.btn{display:inline-block;font:600 16px system-ui;padding:12px 18px;border-radius:10px;border:0;background:#c8321f;color:#fff;cursor:pointer}
+input[type=file]{display:none}#log{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,monospace}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid #dde5e6}
+.ok{color:#0b7a6b;font-weight:700}.bad{color:#c8321f;font-weight:700}
+</style></head>
+<body>
+<header><h1>Starfall apps | Import into Supabase</h1></header>
+<main>
+<div class="card"><p>Choose the <b>full export .zip</b> saved from the old Claude app (Maintenance Log, Refit Tracker or Invoice Tracker). Run this once, on your Mac. It is safe to run again: records and files are overwritten, never duplicated.</p>
+<label class="btn" for="f">Choose export file</label><input id="f" type="file" accept=".zip,application/zip"></div>
+<div class="card"><div id="log">Waiting for the file…</div></div>
+<div class="card" id="res" hidden></div>
+</main>
+<script>
+{
+const PFX={'Maintenance Log':'ml_','Refit Tracker':'refit_','Invoice Tracker':'inv_'};let COLS=[],P='';
+const log=t=>{document.getElementById('log').textContent+='\n'+t};
+const setLast=t=>{const el=document.getElementById('log');const L=el.textContent.split('\n');L[L.length-1]=t;el.textContent=L.join('\n')};
+document.getElementById('f').onchange=async ev=>{
+  const file=ev.target.files[0];if(!file)return;
+  document.getElementById('log').textContent='File: '+file.name+' ('+(file.size/1048576).toFixed(0)+' MB)';
+  try{
+    await claude.use('db');const sb=SB.client;
+    log('Opening zip…');const zip=await JSZip.loadAsync(file);
+    const out=JSON.parse(await zip.file('data.json').async('string'));
+    P=PFX[out.app];if(!P)throw new Error('Unknown app in this export: '+out.app);COLS=Object.keys(out.collections);
+    log('App: '+out.app+' | export made '+new Date(out.exportedAt).toLocaleString('en-GB'));
+    for(const c of COLS){
+      const rows=Object.entries(out.collections[c]||{}).map(([id,data])=>({id,data,updated_at:new Date().toISOString()}));
+      for(let i=0;i<rows.length;i+=200){const{error}=await sb.from(P+c).upsert(rows.slice(i,i+200));if(error)throw new Error(c+': '+error.message)}
+      log('Records '+c+': '+rows.length+' copied');
+    }
+    const all=Object.keys(out.files||{});const have=new Set();{let off=0;for(;;){const{data,error}=await sb.storage.from('files').list('',{limit:1000,offset:off});if(error)break;data.forEach(o=>have.add(o.name));if(data.length<1000)break;off+=1000}}
+    const ids=all.filter(id=>!have.has(id));let done=0,failed=[];log('Files already in Supabase: '+(all.length-ids.length)+' | to copy: '+ids.length);log('Files: 0 of '+ids.length);
+    let k=0;const worker=async()=>{while(k<ids.length){const id=ids[k++];try{
+      const f=zip.file('files/'+id);if(!f)throw new Error('not in zip');
+      const blob=await f.async('blob');
+      let error;for(let t=0;t<3;t++){({error}=await sb.storage.from('files').upload(id,blob,{contentType:out.files[id].type||'application/octet-stream',upsert:true}));if(!error)break;await new Promise(r=>setTimeout(r,1500*(t+1)))}
+      if(error)throw new Error((error.message||error)+' | '+(blob.size/1048576).toFixed(1)+' MB | '+(out.files[id].type||'?'));done++}catch(e){failed.push(id+' ('+(e.message||e)+')')}
+      setLast('Files: '+done+' of '+ids.length+(failed.length?' | '+failed.length+' failed':''))}};
+    await Promise.all([worker(),worker(),worker(),worker()]);
+    log('Checking…');
+    let rowsHtml='<h2>Check</h2><table><tr><th>Item</th><th>Old app</th><th>Supabase</th><th></th></tr>',allOk=true;
+    for(const c of COLS){const{count,error}=await sb.from(P+c).select('id',{count:'exact',head:true});const want=out.counts[c]||0,ok=!error&&count>=want;allOk=allOk&&ok;
+      rowsHtml+='<tr><td>'+c+'</td><td>'+want+'</td><td>'+(error?'error':count)+'</td><td class="'+(ok?'ok':'bad')+'">'+(ok?'✓':'✗')+'</td></tr>'}
+    let n=0,off=0;for(;;){const{data,error}=await sb.storage.from('files').list('',{limit:1000,offset:off});if(error)break;n+=data.length;if(data.length<1000)break;off+=1000}
+    const fok=n>=all.length&&!failed.length;allOk=allOk&&fok;
+    rowsHtml+='<tr><td>photos and documents</td><td>'+all.length+'</td><td>'+n+'</td><td class="'+(fok?'ok':'bad')+'">'+(fok?'✓':'✗')+'</td></tr></table>';
+    if((out.missingFiles||[]).length)rowsHtml+='<p>'+out.missingFiles.length+' file(s) could not be read from the old app during export.</p>';
+    if(failed.length)rowsHtml+='<p class="bad">Failed: '+failed.length+'. Run the import again to retry them.</p><pre style="white-space:pre-wrap;font-size:12px">'+failed.slice(0,15).join('\n').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</pre>';
+    rowsHtml+='<p class="'+(allOk?'ok':'bad')+'">'+(allOk?'Everything matches. The move is complete.':'Something does not match – tell Claude.')+'</p>';
+    const r=document.getElementById('res');r.innerHTML=rowsHtml;r.hidden=false;log('Done.');
+  }catch(e){console.error(e);log('Stopped: '+(e.message||e))}
+};
+}
+</script>
+</body></html>

@@ -1,0 +1,21 @@
+{
+ "name": "Starfall Refit Tracker",
+ "short_name": "Refit",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#1e3856",
+ "theme_color": "#1e3856",
+ "icons": [
+  {
+   "src": "app-icon.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "apple-touch-icon.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  }
+ ]
+}

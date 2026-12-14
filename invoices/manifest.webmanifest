@@ -1,0 +1,21 @@
+{
+ "name": "Starfall Invoice Tracker",
+ "short_name": "Invoices",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#123b4a",
+ "theme_color": "#123b4a",
+ "icons": [
+  {
+   "src": "app-icon.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "apple-touch-icon.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  }
+ ]
+}

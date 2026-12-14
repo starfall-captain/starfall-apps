@@ -66,6 +66,7 @@
     try { localStorage.setItem(CK, JSON.stringify(cache)); } catch {}
     if (typeof window.render === 'function') try { window.render(); } catch {}
     document.querySelectorAll('img[data-sbid]').forEach(im => { const c = cache[im.dataset.sbid]; if (c) im.src = c.u; });
+    document.querySelectorAll('a[data-sbid]').forEach(a => { const c = cache[a.dataset.sbid]; if (c) a.href = c.u; });
   }
   window.SB.url = id => {
     const c = cache[id];
@@ -102,10 +103,12 @@
   const listeners = {};
   const table = c => PREFIX + c;
   const snapDoc = (id, data) => ({ id, exists: data != null, data: () => (data == null ? undefined : JSON.parse(JSON.stringify(data))) });
-  async function readAll(c, limit) {
+  async function readAll(c, limit, filt) {
     let rows = [], from = 0; const step = 1000, max = limit || 100000;
     for (;;) {
-      const { data, error } = await sb.from(table(c)).select('id,data').range(from, Math.min(from + step, max) - 1);
+      let q = sb.from(table(c)).select('id,data').order('id');
+      if (filt) q = q.eq('data->>' + filt[0], String(filt[1]));
+      const { data, error } = await q.range(from, Math.min(from + step, max) - 1);
       if (error) throw error;
       rows = rows.concat(data);
       if (data.length < step || rows.length >= max) break;
@@ -114,9 +117,23 @@
     return rows;
   }
   function changed(c) { (listeners[c] || []).forEach(f => f()); }
+  function poller(c, fetchOnce, cb, fail) {
+    let live = true, busy = false, again = false;
+    const run = async () => {
+      if (!live) return; if (busy) { again = true; return; } busy = true;
+      try { const r = await fetchOnce(); if (live) cb(r); } catch (e) { e.code = e.code || 'unavailable'; fail && fail(e); }
+      busy = false; if (again) { again = false; run(); }
+    };
+    (listeners[c] = listeners[c] || []).push(run);
+    const vis = () => { if (document.visibilityState === 'visible') run(); };
+    document.addEventListener('visibilitychange', vis);
+    const iv = setInterval(() => { if (document.visibilityState === 'visible') run(); }, 30000);
+    run();
+    return () => { live = false; clearInterval(iv); document.removeEventListener('visibilitychange', vis); listeners[c] = listeners[c].filter(f => f !== run); };
+  }
   function docRef(c, id) {
-    return {
-      id,
+    const ref = {
+      id, path: c + '/' + id,
       async get() {
         const { data, error } = await sb.from(table(c)).select('data').eq('id', id).maybeSingle();
         if (error) throw error;
@@ -127,39 +144,60 @@
         if (error) throw error; changed(c);
       },
       async update(patch) {
-        const cur = await this.get();
+        const cur = await ref.get();
         if (!cur.exists) throw Object.assign(new Error('Record not found'), { code: 'not-found' });
-        await this.set({ ...cur.data(), ...patch });
+        await ref.set({ ...cur.data(), ...patch });
       },
       async delete() {
         const { error } = await sb.from(table(c)).delete().eq('id', id);
         if (error) throw error; changed(c);
+      },
+      onSnapshot(cb, fail) {
+        let last;
+        return poller(c, () => ref.get(), s => { const k = JSON.stringify(s.exists ? s.data() : null); if (k !== last) { last = k; cb(s); } }, fail);
       }
     };
+    return ref;
   }
-  function query(c, limit) {
+  function query(c, limit, filt) {
     const q = {
-      limit: n => query(c, n),
+      limit: n => query(c, n, filt),
+      where: (f, op, v) => { if (op !== '==') throw new Error('Only == filters are supported'); return query(c, limit, [f, v]); },
+      orderBy: () => q,
       doc: id => docRef(c, id || newId()),
-      async get() { const rows = await readAll(c, limit); return { docs: rows.map(r => snapDoc(r.id, r.data)), metadata: { fromCache: false } }; },
+      async add(d) { const r = docRef(c, newId()); await r.set(d); return r; },
+      async get() { const rows = await readAll(c, limit, filt); return { docs: rows.map(r => snapDoc(r.id, r.data)), metadata: { fromCache: false }, docChanges: () => rows.map(r => ({ type: 'added', doc: snapDoc(r.id, r.data) })) }; },
       onSnapshot(cb, fail) {
-        let live = true, busy = false, again = false;
-        const run = async () => {
-          if (!live) return; if (busy) { again = true; return; } busy = true;
-          try { cb(await q.get()); } catch (e) { e.code = e.code || 'offline'; fail && fail(e); }
-          busy = false; if (again) { again = false; run(); }
-        };
-        (listeners[c] = listeners[c] || []).push(run);
-        const vis = () => { if (document.visibilityState === 'visible') run(); };
-        document.addEventListener('visibilitychange', vis);
-        const iv = setInterval(() => { if (document.visibilityState === 'visible') run(); }, 30000);
-        run();
-        return () => { live = false; clearInterval(iv); document.removeEventListener('visibilitychange', vis); listeners[c] = listeners[c].filter(f => f !== run); };
+        let prev = null;
+        return poller(c, () => readAll(c, limit, filt), rows => {
+          const cur = new Map(rows.map(r => [r.id, JSON.stringify(r.data)]));
+          const ch = [];
+          if (!prev) rows.forEach(r => ch.push({ type: 'added', doc: snapDoc(r.id, r.data) }));
+          else {
+            rows.forEach(r => { const o = prev.get(r.id); if (o === undefined) ch.push({ type: 'added', doc: snapDoc(r.id, r.data) }); else if (o !== cur.get(r.id)) ch.push({ type: 'modified', doc: snapDoc(r.id, r.data) }); });
+            prev.forEach((v, id) => { if (!cur.has(id)) ch.push({ type: 'removed', doc: snapDoc(id, JSON.parse(v)) }); });
+            if (!ch.length) return;
+          }
+          prev = cur;
+          cb({ docs: rows.map(r => snapDoc(r.id, r.data)), size: rows.length, empty: !rows.length, metadata: { fromCache: false }, docChanges: () => ch });
+        }, fail);
       }
     };
     return q;
   }
-  const db = { collection: c => query(c) };
+  const db = { collection: c => query(c), doc: path => { const i = path.indexOf('/'); return docRef(path.slice(0, i), path.slice(i + 1)); } };
+
+  /* old "/_blob/<id>" links and images stored in records: point them at Supabase */
+  const BL = /\/_blob\/([0-9a-f]{32})/;
+  function fixLinks(root) {
+    (root.querySelectorAll ? root : document).querySelectorAll('a[href*="/_blob/"],img[src*="/_blob/"]').forEach(el => {
+      const at = el.tagName === 'A' ? 'href' : 'src', m = (el.getAttribute(at) || '').match(BL);
+      if (!m) return; el.dataset.sbid = m[1]; el.setAttribute(at, window.SB.url(m[1]));
+      if (at === 'href') { el.target = '_blank'; el.rel = 'noopener'; }
+    });
+    document.querySelectorAll('a[data-sbid]').forEach(a => { const u = window.SB.url(a.dataset.sbid); if (!u.startsWith('data:')) a.href = u; });
+  }
+  new MutationObserver(() => fixLinks(document)).observe(document.documentElement, { childList: true, subtree: true });
 
   const downloads = {
     async save({ filename, mimeType, data }) {
@@ -169,7 +207,7 @@
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
     }
   };
-  const user = { canEdit: async () => true };
+  const user = { canEdit: async () => true, can: async () => true };
 
   window.claude = {
     async use(name) {
