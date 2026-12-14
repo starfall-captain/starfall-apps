@@ -34,6 +34,12 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}[h
 .muted{color:var(--mute)}svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
+<style id="sf-statusbar">
+/* iPhone Home Screen app: solid strip behind the clock/battery so nothing scrolls underneath it */
+.top{padding-top:calc(16px + env(safe-area-inset-top))!important}
+.bar{top:env(safe-area-inset-top)!important}
+html::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:var(--sea);z-index:9998;pointer-events:none}
+</style>
 </head>
 <body>
 <style>
