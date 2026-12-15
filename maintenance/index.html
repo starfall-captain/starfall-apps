@@ -39,6 +39,11 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}[h
 .top{padding-top:calc(16px + env(safe-area-inset-top))!important}
 .bar{top:env(safe-area-inset-top)!important}
 html::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:var(--sea);z-index:9998;pointer-events:none}
+/* Pop-up panels (entry, part, action…): keep the title and the × below the clock/battery strip, keep × always visible, and scroll smoothly (fix 15/12/2026) */
+.sheet{padding-top:calc(12px + env(safe-area-inset-top))!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.sheet .sh{position:sticky;top:calc(-12px - env(safe-area-inset-top));z-index:3;background:var(--page);margin:calc(-12px - env(safe-area-inset-top)) calc(-1*clamp(16px,4vw,30px)) 12px;padding:calc(12px + env(safe-area-inset-top)) clamp(16px,4vw,30px) 10px;border-bottom:1px solid var(--rule)}
+.sheet .sh h2{overflow-wrap:anywhere}
+.sheet .x{background:var(--bg);box-shadow:0 1px 4px rgb(0 0 0/.15)}
 </style>
 </head>
 <body>
@@ -362,6 +367,7 @@ details.more2[open]>summary::after{transform:rotate(-135deg)}
   <label for="aTitle" style="margin-top:4px">What needs doing</label><textarea id="aTitle" rows="2" style="min-height:70px" required></textarea>
   <div class="row2"><div><label for="aArea">Area</label><select id="aArea"></select></div><div><label for="aDue">Due</label><input id="aDue" type="date"></div></div>
   <div class="row2"><div><label for="aStatus">Status</label><select id="aStatus"></select></div><div><label for="aPrio">Priority</label><select id="aPrio"></select></div></div>
+  <div class="row2"><div><label for="aRep">Repeats</label><select id="aRep"></select></div><div></div></div>
   <label for="aRef">Linked to</label><input id="aRef" placeholder="e.g. SF-0908, F114, GEN-03">
   <div class="hint">SF-numbers open the invoice, F-numbers the finding (Invoice Tracker); task refs like GEN-03 open the Refit Tracker.</div>
   <label for="aWhen">Done when</label><input id="aWhen" placeholder="e.g. in a sent Vistra batch / refund received">
@@ -446,7 +452,9 @@ $('#toastUndo').addEventListener('click',async()=>{const u=tUndo;tUndo=null;$('#
 let acol=null,acts=[],actErr='',actLoaded=false,aqf='open',curA=null;
 const AREAS=[['Invoices','#2563c9'],['Refit','#c27803'],['Maintenance','#0b7a6b'],['Compliance','#7c3aed'],['Collision claim','#c8321f'],['Crew','#0b4f5c'],['Other','#6b7280']];
 const aCol2=a=>(AREAS.find(x=>x[0]===a)||AREAS[6])[1];
-const ASTAT=['Open','Waiting','Done'],APRIO=['Normal','High','Urgent'];
+const ASTAT=['Open','Waiting','Done'],APRIO=['Normal','High','Urgent'],AREP=['No','Monthly','Yearly','Every 2 years'];
+function nextDue(d,r){const t=new Date((d||today())+'T12:00:00');if(r==='Monthly')t.setMonth(t.getMonth()+1);else if(r==='Yearly')t.setFullYear(t.getFullYear()+1);else if(r==='Every 2 years')t.setFullYear(t.getFullYear()+2);else return'';return iso(t)}
+async function spawnNext(a){if(!a.repeat||a.repeat==='No')return null;const id=nid('act'),n={...strip(a),status:'Open',due:nextDue(a.due,a.repeat),doneAt:'',doneBy:'',doneNote:'',created:Date.now(),updated:Date.now(),prevId:a.id};await acol.doc(id).set(n);return id}
 const aOpen=a=>a.status!=='Done';
 function aState(a){if(a.status==='Done')return'done';if(!a.due)return a.status==='Waiting'?'wait':'nodate';const d=daysTo(a.due);if(d<0)return'over';if(d===0)return'today';if(a.status==='Waiting')return'wait';return d<=7?'week':'later'}
 const AST={over:['Overdue','s-over'],today:['Today','s-due30'],week:['This week','s-soon'],later:['Later','s-ok'],nodate:['No date','s-unset'],wait:['Waiting','s-unset'],done:['Done','s-done']};
@@ -465,7 +473,7 @@ function aFiltered(){const q=$('#aq').value.trim().toLowerCase();
 function actRow(a){const st=aState(a),[lab,cls]=AST[st],pr=+a.prio||1;
   return '<li class="c ac'+(st==='done'?' done':'')+'" data-act="'+esc(a.id)+'" tabindex="0" style="--c:'+aCol2(a.area)+'"><button class="tick" type="button" data-tick="'+esc(a.id)+'" aria-label="'+(st==='done'?'Reopen':'Mark done')+'"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button>'
    +'<div><h3>'+(pr>1?'<span class="pr'+pr+'">'+'!'.repeat(pr)+'</span> ':'')+esc(a.title||'Untitled')+'</h3>'+(a.notes?'<div class="meta">'+esc(a.notes)+'</div>':'')
-   +'<div class="chips"><span class="chip" style="--c:'+aCol2(a.area)+'">'+esc(a.area||'Other')+'</span>'+refLinks(a.ref)+'</div>'
+   +'<div class="chips"><span class="chip" style="--c:'+aCol2(a.area)+'">'+esc(a.area||'Other')+'</span>'+refLinks(a.ref)+(a.repeat?'<span class="chip t">↻ '+esc(a.repeat)+'</span>':'')+'</div>'
    +(a.doneWhen&&st!=='done'?'<div class="dw">Done when: <b>'+esc(a.doneWhen)+'</b></div>':'')
    +(st==='done'?'<div class="dw">Done '+esc(a.doneAt?full(a.doneAt.slice(0,10)):'')+(a.doneBy?' · '+esc(a.doneBy):'')+(a.doneNote?' – '+esc(a.doneNote):'')+'</div>':'')+'</div>'
    +'<div class="cr"><div class="cd">'+(a.due?esc(full(a.due)):'–')+'</div><span class="pill '+cls+'">'+lab+'</span>'+(a.due&&st!=='done'?'<small>'+daysTxt(a.due)+'</small>':'')+'</div></li>'}
@@ -484,22 +492,22 @@ $('#aqf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
 $('#aq').addEventListener('input',render);
 async function setDone(a,done){const old=strip(a),now=new Date().toISOString();
   const data=done?{...old,status:'Done',doneAt:now,doneBy:'Sean',updated:Date.now()}:{...old,status:'Open',doneAt:'',doneBy:'',doneNote:'',updated:Date.now()};
-  await acol.doc(a.id).set(data);toast(done?'Marked done':'Reopened',async()=>{await acol.doc(a.id).set(old)})}
+  await acol.doc(a.id).set(data);const nx=done?await spawnNext(a):null;toast(done?(nx?'Done – next one added for '+full(nextDue(a.due,a.repeat)):'Marked done'):'Reopened',async()=>{await acol.doc(a.id).set(old);if(nx)await acol.doc(nx).delete()})}
 $('#acts').addEventListener('click',async e=>{if(e.target.closest('[data-stop]'))return;const t=e.target.closest('[data-tick]');
   if(t){e.stopPropagation();const a=acts.find(x=>x.id===t.dataset.tick);if(!a)return;try{await setDone(a,a.status!=='Done')}catch(err){toast('Could not save: '+(err.message||err.code))}return}
   const li=e.target.closest('[data-act]');if(li)editAct(acts.find(x=>x.id===li.dataset.act))});
 $('#acts').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const li=e.target.closest('.c');if(li)li.click()});
 function editAct(a){if(!acol||actErr){toast(actErr||'Actions not loaded yet');return}curA=a||null;$('#aeTitle').textContent=a?'Action':'New action';
-  $('#aArea').innerHTML=optsHtml(AREAS.map(x=>x[0]),a?.area||'Maintenance');$('#aStatus').innerHTML=optsHtml(ASTAT,a?.status||'Open');$('#aPrio').innerHTML=optsHtml(APRIO,APRIO[(+a?.prio||1)-1]);
+  $('#aArea').innerHTML=optsHtml(AREAS.map(x=>x[0]),a?.area||'Maintenance');$('#aStatus').innerHTML=optsHtml(ASTAT,a?.status||'Open');$('#aPrio').innerHTML=optsHtml(APRIO,APRIO[(+a?.prio||1)-1]);$('#aRep').innerHTML=optsHtml(AREP,a?.repeat||'No');
   const set=(id,x)=>$(id).value=x??'';set('#aTitle',a?.title);set('#aDue',a?.due);set('#aRef',a?.ref);set('#aWhen',a?.doneWhen);set('#aNotes',a?.notes);
   $('#aDoneTxt').textContent=a&&a.status==='Done'?'Done '+(a.doneAt?full(a.doneAt.slice(0,10)):'')+(a.doneBy?' by '+a.doneBy:'')+(a.doneNote?' – '+a.doneNote:''):(a?.by==='task'||a?.source?'Added by '+(a.source||'a scheduled task'):'');
   $('#aErr').textContent='';$('#aConfirm').innerHTML='';$('#aDel').hidden=!a;openSheet('#aEditor');if(!a)setTimeout(()=>$('#aTitle').focus(),260)}
 $('#aForm').addEventListener('submit',async ev=>{ev.preventDefault();const title=$('#aTitle').value.trim();if(!title){$('#aErr').textContent='Say what needs doing.';return}
   if($('#aSave').disabled)return;$('#aSave').disabled=$('#aSaveTop').disabled=true;
   try{const old=curA,g=id=>$(id).value.trim(),id=old?.id||nid('act'),status=g('#aStatus');
-    const data={...(old?strip(old):{}),title,area:g('#aArea'),due:g('#aDue'),status,prio:APRIO.indexOf(g('#aPrio'))+1,ref:g('#aRef'),doneWhen:g('#aWhen'),notes:g('#aNotes'),created:old?.created||Date.now(),updated:Date.now(),by:old?.by||'Sean'};
+    const data={...(old?strip(old):{}),title,area:g('#aArea'),due:g('#aDue'),status,prio:APRIO.indexOf(g('#aPrio'))+1,ref:g('#aRef'),doneWhen:g('#aWhen'),notes:g('#aNotes'),repeat:g('#aRep')==='No'?'':g('#aRep'),created:old?.created||Date.now(),updated:Date.now(),by:old?.by||'Sean'};
     if(status==='Done'&&old?.status!=='Done'){data.doneAt=new Date().toISOString();data.doneBy='Sean'}if(status!=='Done'){data.doneAt='';data.doneBy=''}
-    await acol.doc(id).set(data);closeAll();const oldData=old?strip(old):null;
+    await acol.doc(id).set(data);if(status==='Done'&&old&&old.status!=='Done')await spawnNext({...data,id});closeAll();const oldData=old?strip(old):null;
     toast(old?'Action updated':'Action added',async()=>{oldData?await acol.doc(id).set(oldData):await acol.doc(id).delete()})}
   catch(err){$('#aErr').textContent='Could not save: '+(err?.message||err?.code||'unknown error')}finally{$('#aSave').disabled=$('#aSaveTop').disabled=false}});
 $('#aDel').addEventListener('click',()=>{$('#aConfirm').innerHTML='<div class="cf" style="margin-top:16px"><span>Delete this action?</span><span class="acts" style="margin:0"><button class="btn pri" type="button" id="yADel">Delete</button><button class="btn ghost" type="button" id="nADel">Keep</button></span></div>';
@@ -530,6 +538,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 /* ---------- routing ---------- */
 function route(){
+  if(document.body.classList.contains('open'))closeAll();
   view=['inventory','shopping','compliance','actions'].includes(location.hash.slice(1))?location.hash.slice(1):'log';$('#actView').hidden=$('#actBar').hidden=view!=='actions';
   $('#logView').hidden=$('#logBar').hidden=view!=='log';$('#invView').hidden=view!=='inventory';$('#shopView').hidden=view!=='shopping';$('#invBar').hidden=view!=='inventory';$('#compView').hidden=$('#compBar').hidden=view!=='compliance';
   $$('[data-v]').forEach(a=>a.dataset.v===view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
@@ -606,6 +615,7 @@ const sortE=a=>a.sort((x,y)=>(y.date||'').localeCompare(x.date||'')||(y.created|
 function openSheet(id){const was=$(id).classList.contains('on');$$('.sheet').forEach(s=>s!==$(id)&&s.classList.remove('on'));document.body.classList.add('open');$(id).classList.add('on');if(!was)$(id).scrollTop=0}
 function closeAll(){document.body.classList.remove('open');$$('.sheet').forEach(s=>s.classList.remove('on'));$('#dConfirm').innerHTML=$('#pdConfirm').innerHTML=$('#qdConfirm').innerHTML=$('#sConfirm').innerHTML='';if($('#aConfirm'))$('#aConfirm').innerHTML='';draft=pdraft=null}
 $$('[data-close]').forEach(b=>b.addEventListener('click',closeAll));$('#scrim').addEventListener('click',closeAll);
+{let sx=0,sy=0,on=false;document.addEventListener('touchstart',e=>{const t=e.touches[0];on=!!e.target.closest('.sheet.on');sx=t.clientX;sy=t.clientY},{passive:true});document.addEventListener('touchend',e=>{if(!on)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=Math.abs(t.clientY-sy);if(dx>90&&dy<60&&!e.target.closest('input,textarea,select,.lb'))closeAll()},{passive:true})}
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#lb').classList.contains('on'))closeLb();else closeAll()});
 
 /* ---------- photo viewer ---------- */
