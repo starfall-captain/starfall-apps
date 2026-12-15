@@ -65,7 +65,7 @@ html::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area
   <div class="stats"><span data-sv="log">Entries <b id="fCount">–</b></span><span data-sv="log" class="sep" aria-hidden="true">|</span><span data-sv="log">Last entry <b id="fLast">–</b></span><span data-sv="inventory">Total parts <b id="fParts">–</b></span><a href="#shopping" class="lo" id="fLowW" hidden><span id="fLow">0</span> to reorder</a><a href="#compliance" class="lo" id="fDueW" hidden><span id="fDue">0</span> compliance due</a></div></div></div>
   <button class="btn inst" id="instBtn" type="button" hidden><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span id="instLbl">Install as app</span></button><button class="btn pri" id="newBtn" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span id="newLbl">New entry</span></button>
 </div>
-<nav class="tabs" aria-label="Sections"><a href="#log" data-v="log">Task Log</a><a href="#inventory" data-v="inventory"><span class="sl">Parts Inventory</span><span class="ss">Parts</span></a><a href="#shopping" data-v="shopping"><span class="sl">Purchase List</span><span class="ss">Purchases</span> <span class="badge" data-low hidden></span></a><a href="#compliance" data-v="compliance">Compliance <span class="badge" data-due hidden></span></a></nav>
+<nav class="tabs" aria-label="Sections"><a href="#log" data-v="log">Task Log</a><a href="#inventory" data-v="inventory"><span class="sl">Parts Inventory</span><span class="ss">Parts</span></a><a href="#shopping" data-v="shopping"><span class="sl">Purchase List</span><span class="ss">Purchases</span> <span class="badge" data-low hidden></span></a><a href="#compliance" data-v="compliance">Compliance <span class="badge" data-due hidden></span></a><a href="#actions" data-v="actions">Actions <span class="badge" data-act hidden></span></a></nav>
 </header>
 
 <style>
@@ -100,6 +100,10 @@ html::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area
     <div class="srow"><label class="srch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="cq" type="search" placeholder="Search surveys and safety gear…" aria-label="Search compliance"></label><button class="btn pri addm" type="button" aria-label="Add item"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
     <div class="seg" id="cseg" role="group" aria-label="Show"><button type="button" data-s="sv">Surveys</button><button type="button" data-s="eq">LSA &amp; FFE</button><button type="button" data-s="ce">Certificates</button></div>
     <div class="qf" id="cqf" role="group" aria-label="Compliance filters"></div>
+  </div>
+  <div id="actBar" hidden>
+    <div class="srow"><label class="srch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="aq" type="search" placeholder="Search actions, SF-numbers, tasks…" aria-label="Search actions"></label><button class="btn pri addm" type="button" aria-label="Add action"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <div class="qf" id="aqf" role="group" aria-label="Action filters"></div>
   </div>
   <div class="note muted"><span id="status"></span> <span id="count"></span></div>
   <div class="note" id="imp" hidden><div class="cf"><span id="impTxt"></span><button class="btn pri" type="button" id="impBtn">Import Starfall history</button></div></div>
@@ -185,6 +189,27 @@ main{max-width:1240px;margin:auto;padding:4px max(4vw,16px) 110px}
   </div>
   <ul class="inv" id="comp"></ul>
   <textarea id="cBox" class="cbx" readonly hidden aria-label="Compliance table text"></textarea>
+</main>
+
+<style>
+.ahd{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;background:var(--page);border-radius:14px;box-shadow:var(--sh);padding:12px 16px;margin:14px 0}
+.ahd .kds{border:0;padding:0;grid-row:auto}
+.ahd .nt{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.tick{width:38px;height:38px;border-radius:99px;border:2px solid var(--c,var(--rule));background:transparent;display:grid;place-items:center;cursor:pointer;flex:none;color:#fff;padding:0}
+.tick svg{width:20px;height:20px;stroke:currentColor;stroke-width:3;fill:none;opacity:0}
+.tick:hover svg{opacity:.35;color:var(--c)}
+.c.done .tick{background:var(--ok);border-color:var(--ok)}.c.done .tick svg{opacity:1;color:#fff}
+.c.done h3{text-decoration:line-through;color:var(--mute)}
+.ac{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 14px}
+.ac .meta{white-space:pre-line}
+a.chip{text-decoration:none}
+.dw{font-size:13px;color:var(--mute);margin-top:4px}.dw b{color:var(--ink);font-weight:600}
+.pr3{color:var(--red);font-weight:800}.pr2{color:var(--amb);font-weight:800}
+@media(max-width:600px){.ac{grid-template-columns:auto minmax(0,1fr)}.ac .cr{grid-column:2}}
+</style>
+<main id="actView" hidden>
+  <div class="ahd"><div class="kds" id="aStats"></div><div class="nt"><span id="nTxt"></span><button class="btn" id="nBtn" type="button" hidden>Turn on notifications</button></div></div>
+  <ul class="inv" id="acts"></ul>
 </main>
 
 <style>
@@ -332,6 +357,19 @@ details.more2[open]>summary::after{transform:rotate(-135deg)}
   <div class="err" id="sErr"></div><div id="sConfirm"></div>
   <div class="acts stick"><button class="btn pri" type="submit" id="sSave">Save</button><button class="btn ghost" type="button" id="sDel">Delete</button></div>
 </form></aside>
+<aside class="sheet" id="aEditor" aria-label="Action"><div class="sh"><h2 id="aeTitle">Action</h2><span class="shb"><button class="btn pri" type="submit" form="aForm" id="aSaveTop">Save</button><button class="x" data-close type="button" aria-label="Close">×</button></span></div>
+<form class="f" id="aForm" novalidate>
+  <label for="aTitle" style="margin-top:4px">What needs doing</label><textarea id="aTitle" rows="2" style="min-height:70px" required></textarea>
+  <div class="row2"><div><label for="aArea">Area</label><select id="aArea"></select></div><div><label for="aDue">Due</label><input id="aDue" type="date"></div></div>
+  <div class="row2"><div><label for="aStatus">Status</label><select id="aStatus"></select></div><div><label for="aPrio">Priority</label><select id="aPrio"></select></div></div>
+  <label for="aRef">Linked to</label><input id="aRef" placeholder="e.g. SF-0908, F114, GEN-03">
+  <div class="hint">SF-numbers open the invoice, F-numbers the finding (Invoice Tracker); task refs like GEN-03 open the Refit Tracker.</div>
+  <label for="aWhen">Done when</label><input id="aWhen" placeholder="e.g. in a sent Vistra batch / refund received">
+  <label for="aNotes">Notes</label><textarea id="aNotes"></textarea>
+  <div class="hint" id="aDoneTxt" style="margin-top:8px"></div>
+  <div class="err" id="aErr"></div><div id="aConfirm"></div>
+  <div class="acts stick"><button class="btn pri" type="submit" id="aSave">Save</button><button class="btn ghost" type="button" id="aDel">Delete</button></div>
+</form></aside>
 
 <aside class="sheet" id="qDetail" aria-label="Safety equipment"><div class="sh"><div><div class="muted" id="qdGroup"></div><h2 id="qdName"></h2></div><button class="x" data-close type="button" aria-label="Close">×</button></div><div class="dv" id="qdBody"></div>
   <div class="acts"><button class="btn pri" id="qdLog" type="button">Log a service</button><button class="btn" id="qdEdit" type="button">Edit</button><button class="btn ghost" id="qdDel" type="button">Delete</button></div><div id="qdConfirm"></div></aside>
@@ -404,12 +442,98 @@ let tTimer=null,tUndo=null;
 function toast(msg,undo){$('#toastMsg').textContent=msg;tUndo=undo||null;$('#toastUndo').hidden=!undo;$('#toast').classList.add('on');clearTimeout(tTimer);tTimer=setTimeout(()=>{$('#toast').classList.remove('on');tUndo=null},undo?8000:3500)}
 $('#toastUndo').addEventListener('click',async()=>{const u=tUndo;tUndo=null;$('#toast').classList.remove('on');if(!u)return;try{await u();toast('Undone')}catch(err){toast('Could not undo: '+(err?.message||err?.code||'error'))}});
 
+/* ---------- Actions (added 15/12/2026): one Starfall to-do list, closed by proof ---------- */
+let acol=null,acts=[],actErr='',actLoaded=false,aqf='open',curA=null;
+const AREAS=[['Invoices','#2563c9'],['Refit','#c27803'],['Maintenance','#0b7a6b'],['Compliance','#7c3aed'],['Collision claim','#c8321f'],['Crew','#0b4f5c'],['Other','#6b7280']];
+const aCol2=a=>(AREAS.find(x=>x[0]===a)||AREAS[6])[1];
+const ASTAT=['Open','Waiting','Done'],APRIO=['Normal','High','Urgent'];
+const aOpen=a=>a.status!=='Done';
+function aState(a){if(a.status==='Done')return'done';if(!a.due)return a.status==='Waiting'?'wait':'nodate';const d=daysTo(a.due);if(d<0)return'over';if(d===0)return'today';if(a.status==='Waiting')return'wait';return d<=7?'week':'later'}
+const AST={over:['Overdue','s-over'],today:['Today','s-due30'],week:['This week','s-soon'],later:['Later','s-ok'],nodate:['No date','s-unset'],wait:['Waiting','s-unset'],done:['Done','s-done']};
+const actDue=()=>acts.filter(a=>aOpen(a)&&a.due&&daysTo(a.due)<=0).length;
+function actBadge(){const n=actDue();$$('[data-act]').forEach(b=>{b.textContent=n;b.hidden=!n});
+  try{if('setAppBadge' in navigator&&window.Notification&&Notification.permission==='granted'){n?navigator.setAppBadge(n):navigator.clearAppBadge()}}catch(e){}}
+function refLinks(r){return String(r||'').split(/[,;\s]+/).filter(Boolean).map(t=>{const k=t.toUpperCase().replace(/^#/,'');let u='';
+  if(/^SF-\d+$/.test(k))u='../invoices/#open='+k;else if(/^F\d+$/.test(k))u='../invoices/#open='+k;else if(/^[A-Z]{2,5}-\d{1,3}[A-Z]?$/.test(k))u='../refit/#open='+k;
+  return u?'<a class="chip" style="--c:var(--sea)" href="'+u+'" data-stop>'+esc(t)+' ›</a>':'<span class="chip t">'+esc(t)+'</span>'}).join('')}
+const AQF=()=>[['open','Open'],['due','Due now'],['wait','Waiting'],['done','Done'],...AREAS.filter(([a])=>acts.some(x=>x.area===a&&aOpen(x))).map(([a,c])=>['a:'+a,a,c])];
+function aFiltered(){const q=$('#aq').value.trim().toLowerCase();
+  return acts.filter(a=>{const st=aState(a);
+    if(aqf==='open'&&!aOpen(a))return false;if(aqf==='due'&&!(aOpen(a)&&a.due&&daysTo(a.due)<=0))return false;if(aqf==='wait'&&a.status!=='Waiting')return false;
+    if(aqf==='done'&&a.status!=='Done')return false;if(aqf.startsWith('a:')&&(a.area!==aqf.slice(2)||!aOpen(a)))return false;
+    return !q||[a.title,a.ref,a.notes,a.doneWhen,a.area,a.doneNote].join(' ').toLowerCase().includes(q)})}
+function actRow(a){const st=aState(a),[lab,cls]=AST[st],pr=+a.prio||1;
+  return '<li class="c ac'+(st==='done'?' done':'')+'" data-act="'+esc(a.id)+'" tabindex="0" style="--c:'+aCol2(a.area)+'"><button class="tick" type="button" data-tick="'+esc(a.id)+'" aria-label="'+(st==='done'?'Reopen':'Mark done')+'"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button>'
+   +'<div><h3>'+(pr>1?'<span class="pr'+pr+'">'+'!'.repeat(pr)+'</span> ':'')+esc(a.title||'Untitled')+'</h3>'+(a.notes?'<div class="meta">'+esc(a.notes)+'</div>':'')
+   +'<div class="chips"><span class="chip" style="--c:'+aCol2(a.area)+'">'+esc(a.area||'Other')+'</span>'+refLinks(a.ref)+'</div>'
+   +(a.doneWhen&&st!=='done'?'<div class="dw">Done when: <b>'+esc(a.doneWhen)+'</b></div>':'')
+   +(st==='done'?'<div class="dw">Done '+esc(a.doneAt?full(a.doneAt.slice(0,10)):'')+(a.doneBy?' · '+esc(a.doneBy):'')+(a.doneNote?' – '+esc(a.doneNote):'')+'</div>':'')+'</div>'
+   +'<div class="cr"><div class="cd">'+(a.due?esc(full(a.due)):'–')+'</div><span class="pill '+cls+'">'+lab+'</span>'+(a.due&&st!=='done'?'<small>'+daysTxt(a.due)+'</small>':'')+'</div></li>'}
+function renderAct(){chipsRow($('#aqf'),AQF(),aqf);
+  const op=acts.filter(aOpen),S=(n,l,bad)=>'<span'+(bad&&n?' class="bad"':'')+'><b>'+n+'</b>'+l+'</span>';
+  $('#aStats').innerHTML=S(op.filter(a=>aState(a)==='over').length,'overdue',1)+S(op.filter(a=>aState(a)==='today').length,'due today',1)+S(op.filter(a=>aState(a)==='week').length,'this week')+S(op.filter(a=>a.status==='Waiting').length,'waiting on others')+S(op.length,'open in total');
+  if(actErr){$('#acts').innerHTML='<li class="empty muted">'+esc(actErr)+'</li>';$('#count').textContent='';return}
+  const list=aFiltered();$('#count').textContent=list.length+' of '+acts.length+' actions';
+  let h='';
+  if(aqf==='done'){list.sort((a,b)=>String(b.doneAt||'').localeCompare(String(a.doneAt||'')));h=list.slice(0,150).map(actRow).join('')}
+  else{const ord=['over','today','week','later','nodate','wait','done'],GN={over:'Overdue',today:'Today',week:'This week',later:'Later',nodate:'No date',wait:'Waiting on others',done:'Done'};
+    const srt=(a,b)=>String(a.due||'9999').localeCompare(String(b.due||'9999'))||(+b.prio||1)-(+a.prio||1);
+    for(const g of ord){const gl=list.filter(a=>aState(a)===g).sort(srt);if(gl.length)h+='<li class="grp">'+GN[g]+'<span>'+gl.length+'</span></li>'+gl.map(actRow).join('')}}
+  $('#acts').innerHTML=h||'<li class="empty muted">'+(acts.length?'Nothing here.':(actLoaded?'No actions yet. Tap + to add one.':'Loading actions…'))+'</li>'}
+$('#aqf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;aqf=b.dataset.k;render()});
+$('#aq').addEventListener('input',render);
+async function setDone(a,done){const old=strip(a),now=new Date().toISOString();
+  const data=done?{...old,status:'Done',doneAt:now,doneBy:'Sean',updated:Date.now()}:{...old,status:'Open',doneAt:'',doneBy:'',doneNote:'',updated:Date.now()};
+  await acol.doc(a.id).set(data);toast(done?'Marked done':'Reopened',async()=>{await acol.doc(a.id).set(old)})}
+$('#acts').addEventListener('click',async e=>{if(e.target.closest('[data-stop]'))return;const t=e.target.closest('[data-tick]');
+  if(t){e.stopPropagation();const a=acts.find(x=>x.id===t.dataset.tick);if(!a)return;try{await setDone(a,a.status!=='Done')}catch(err){toast('Could not save: '+(err.message||err.code))}return}
+  const li=e.target.closest('[data-act]');if(li)editAct(acts.find(x=>x.id===li.dataset.act))});
+$('#acts').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const li=e.target.closest('.c');if(li)li.click()});
+function editAct(a){if(!acol||actErr){toast(actErr||'Actions not loaded yet');return}curA=a||null;$('#aeTitle').textContent=a?'Action':'New action';
+  $('#aArea').innerHTML=optsHtml(AREAS.map(x=>x[0]),a?.area||'Maintenance');$('#aStatus').innerHTML=optsHtml(ASTAT,a?.status||'Open');$('#aPrio').innerHTML=optsHtml(APRIO,APRIO[(+a?.prio||1)-1]);
+  const set=(id,x)=>$(id).value=x??'';set('#aTitle',a?.title);set('#aDue',a?.due);set('#aRef',a?.ref);set('#aWhen',a?.doneWhen);set('#aNotes',a?.notes);
+  $('#aDoneTxt').textContent=a&&a.status==='Done'?'Done '+(a.doneAt?full(a.doneAt.slice(0,10)):'')+(a.doneBy?' by '+a.doneBy:'')+(a.doneNote?' – '+a.doneNote:''):(a?.by==='task'||a?.source?'Added by '+(a.source||'a scheduled task'):'');
+  $('#aErr').textContent='';$('#aConfirm').innerHTML='';$('#aDel').hidden=!a;openSheet('#aEditor');if(!a)setTimeout(()=>$('#aTitle').focus(),260)}
+$('#aForm').addEventListener('submit',async ev=>{ev.preventDefault();const title=$('#aTitle').value.trim();if(!title){$('#aErr').textContent='Say what needs doing.';return}
+  if($('#aSave').disabled)return;$('#aSave').disabled=$('#aSaveTop').disabled=true;
+  try{const old=curA,g=id=>$(id).value.trim(),id=old?.id||nid('act'),status=g('#aStatus');
+    const data={...(old?strip(old):{}),title,area:g('#aArea'),due:g('#aDue'),status,prio:APRIO.indexOf(g('#aPrio'))+1,ref:g('#aRef'),doneWhen:g('#aWhen'),notes:g('#aNotes'),created:old?.created||Date.now(),updated:Date.now(),by:old?.by||'Sean'};
+    if(status==='Done'&&old?.status!=='Done'){data.doneAt=new Date().toISOString();data.doneBy='Sean'}if(status!=='Done'){data.doneAt='';data.doneBy=''}
+    await acol.doc(id).set(data);closeAll();const oldData=old?strip(old):null;
+    toast(old?'Action updated':'Action added',async()=>{oldData?await acol.doc(id).set(oldData):await acol.doc(id).delete()})}
+  catch(err){$('#aErr').textContent='Could not save: '+(err?.message||err?.code||'unknown error')}finally{$('#aSave').disabled=$('#aSaveTop').disabled=false}});
+$('#aDel').addEventListener('click',()=>{$('#aConfirm').innerHTML='<div class="cf" style="margin-top:16px"><span>Delete this action?</span><span class="acts" style="margin:0"><button class="btn pri" type="button" id="yADel">Delete</button><button class="btn ghost" type="button" id="nADel">Keep</button></span></div>';
+  $('#nADel').onclick=()=>$('#aConfirm').innerHTML='';$('#yADel').onclick=async()=>{const a=curA,data=strip(a);try{await acol.doc(a.id).delete();closeAll();toast('Action deleted',()=>acol.doc(a.id).set(data))}catch(err){$('#aConfirm').innerHTML='<div class="err">Could not delete: '+esc(err.message||err.code)+'</div>'}}});
+
+/* phone notifications + Home Screen badge */
+const VAPID='BKvzIatfcJYnJjLLnk5ts5DXQWkK-wAKG3ngwt-xGf_Oj5wkEe3dxJwxk_X4_2HxAfqgnt2WJZt50ItNnJovCJo';
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function b64u(s){s=s.replace(/-/g,'+').replace(/_/g,'/');const r=atob(s+'==='.slice((s.length+3)%4));return Uint8Array.from(r,c=>c.charCodeAt(0))}
+async function pushState(){const btn=$('#nBtn'),t=$('#nTxt');
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification){btn.hidden=true;t.textContent=/iPhone|iPad/.test(navigator.userAgent)&&!isStandalone()?'Open the app from its Home Screen icon to turn on notifications.':'Notifications aren’t available in this browser.';return}
+  if(Notification.permission==='denied'){btn.hidden=true;t.textContent=/iPhone|iPad/.test(navigator.userAgent)?'Notifications are blocked – allow them in iPhone Settings › Notifications › Maintenance.':'Notifications are blocked in this browser.';return}
+  try{const reg=await navigator.serviceWorker.getRegistration('./');const sub=reg&&await reg.pushManager.getSubscription();
+    if(sub&&Notification.permission==='granted'){btn.hidden=true;t.textContent='Notifications on ✓';return}}catch(e){}
+  btn.hidden=false;t.textContent=''}
+async function pushOn(){const btn=$('#nBtn');btn.disabled=true;
+  try{const perm=await Notification.requestPermission();if(perm!=='granted'){toast('Notifications not allowed');return pushState()}
+    const reg=await navigator.serviceWorker.register('sw.js',{scope:'./'});await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+    const j=sub.toJSON(),id=(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(j.endpoint))).slice(0,12);
+    const hid=[...new Uint8Array(id)].map(b=>b.toString(16).padStart(2,'0')).join('');
+    await db.collection('push').doc('s'+hid).set({sub:j,ua:navigator.userAgent,created:new Date().toISOString()});
+    actBadge();toast('Notifications on – you’ll get a morning summary of due actions');
+  }catch(e){toast('Could not turn on notifications: '+(e.message||e))}finally{btn.disabled=false;pushState()}}
+$('#nBtn').addEventListener('click',pushOn);
+function pushInit(){pushState();if('serviceWorker' in navigator&&window.Notification&&Notification.permission==='granted')navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')actBadge()});
+
 /* ---------- routing ---------- */
 function route(){
-  view=['inventory','shopping','compliance'].includes(location.hash.slice(1))?location.hash.slice(1):'log';
+  view=['inventory','shopping','compliance','actions'].includes(location.hash.slice(1))?location.hash.slice(1):'log';$('#actView').hidden=$('#actBar').hidden=view!=='actions';
   $('#logView').hidden=$('#logBar').hidden=view!=='log';$('#invView').hidden=view!=='inventory';$('#shopView').hidden=view!=='shopping';$('#invBar').hidden=view!=='inventory';$('#compView').hidden=$('#compBar').hidden=view!=='compliance';
   $$('[data-v]').forEach(a=>a.dataset.v===view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
-  const lbl=view==='log'?'New entry':view==='compliance'?'Add item':'Add part';$('#newLbl').textContent=lbl;$('#fab').setAttribute('aria-label',lbl);$('#newBtn').hidden=view==='shopping';$('#fab').style.visibility=view==='shopping'?'hidden':'';
+  const lbl=view==='log'?'New entry':view==='compliance'?'Add item':view==='actions'?'Add action':'Add part';$('#newLbl').textContent=lbl;$('#fab').setAttribute('aria-label',lbl);$('#newBtn').hidden=view==='shopping';$('#fab').style.visibility=view==='shopping'?'hidden':'';
   render();scrollTo(0,0);
 }
 addEventListener('hashchange',route);
@@ -446,10 +570,11 @@ function stats(){
   $('#fCount').textContent=all.length;const last=all.find(e=>e.date);$('#fLast').textContent=last?full(last.date):'–';$('#fParts').textContent=parts.length;
   const low=parts.filter(isLow).length;$('#fLow').textContent=low;$('#fLowW').hidden=true;$$('[data-low]').forEach(b=>{b.textContent=low;b.hidden=!low});
   const due=dueCount();$('#fDue').textContent=due;$('#fDueW').hidden=true;$$('[data-sv]').forEach(x=>x.hidden=x.dataset.sv!==view);$$('[data-due]').forEach(b=>{b.textContent=due;b.hidden=!due});
+  actBadge();
 }
 function render(){
   stats();if(!loaded.e&&db!==false&&!all.length)return;
-  if(view==='inventory')return renderInv();if(view==='shopping')return renderShop();if(view==='compliance')return renderComp();
+  if(view==='actions')return renderAct();if(view==='inventory')return renderInv();if(view==='shopping')return renderShop();if(view==='compliance')return renderComp();
   const list=filtered(),any=$('#q').value||$('#fArea').value||$('#fTech').value||$('#fYr').value||qf;
   $('#count').textContent=any?list.length+' of '+all.length+' entries':'';
   if(!list.length){$('#log').innerHTML='<li class="empty muted">'+(all.length?'No entries match. Try “All” or clear the search.':'No entries yet. Tap + to log the first job.')+'</li>';$('#more').hidden=true;return}
@@ -479,7 +604,7 @@ const sortE=a=>a.sort((x,y)=>(y.date||'').localeCompare(x.date||'')||(y.created|
 
 /* ---------- sheets ---------- */
 function openSheet(id){const was=$(id).classList.contains('on');$$('.sheet').forEach(s=>s!==$(id)&&s.classList.remove('on'));document.body.classList.add('open');$(id).classList.add('on');if(!was)$(id).scrollTop=0}
-function closeAll(){document.body.classList.remove('open');$$('.sheet').forEach(s=>s.classList.remove('on'));$('#dConfirm').innerHTML=$('#pdConfirm').innerHTML=$('#qdConfirm').innerHTML=$('#sConfirm').innerHTML='';draft=pdraft=null}
+function closeAll(){document.body.classList.remove('open');$$('.sheet').forEach(s=>s.classList.remove('on'));$('#dConfirm').innerHTML=$('#pdConfirm').innerHTML=$('#qdConfirm').innerHTML=$('#sConfirm').innerHTML='';if($('#aConfirm'))$('#aConfirm').innerHTML='';draft=pdraft=null}
 $$('[data-close]').forEach(b=>b.addEventListener('click',closeAll));$('#scrim').addEventListener('click',closeAll);
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#lb').classList.contains('on'))closeLb();else closeAll()});
 
@@ -586,7 +711,7 @@ function edit(e){
   $('#drop').hidden=!assets;$('#phOff').hidden=!!assets;pickers();gal();renderUsed();renderEqUsed();dayMark();
   openSheet('#editor');if(!e)setTimeout(()=>$('#iTask').focus(),260);
 }
-function newThing(){if(!db){toast('The log can’t be reached right now');return}view==='inventory'?editPart(null):view==='compliance'?(isE()?editEq(null):editSv(null)):edit(null)}
+function newThing(){if(!db){toast('The log can’t be reached right now');return}if(view==='actions')return editAct(null);view==='inventory'?editPart(null):view==='compliance'?(isE()?editEq(null):editSv(null)):edit(null)}
 $('#newBtn').addEventListener('click',newThing);$$('.addm').forEach(b=>b.addEventListener('click',newThing));$('#fab').addEventListener('click',newThing);
 $('#dEdit').addEventListener('click',()=>edit(cur));
 const dayMark=()=>{const v=$('#iDate').value;$$('[data-day]').forEach(b=>b.setAttribute('aria-pressed',v===iso(new Date(Date.now()-b.dataset.day*864e5))))};
@@ -942,6 +1067,8 @@ route();
   ecol.limit(500).onSnapshot(s=>{equip=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>num(a.order)-num(b.order)||(a.name||'').localeCompare(b.name||''));render();if(curEq&&$('#qDetail').classList.contains('on')){if(equip.find(x=>x.id===curEq.id))showEq(curEq.id);else closeAll()}if(draft)renderEqUsed()},fail);
   scol.limit(500).onSnapshot(s=>{surveys=s.docs.map(d=>({id:d.id,...d.data()}));render()},fail);
   kcol.onSnapshot(s=>{const d=s.docs.find(x=>x.id==='dates');if(d)kd={...kd,...d.data()};render()},fail);
+  acol=db.collection('actions');acol.limit(2000).onSnapshot(s=>{acts=s.docs.map(d=>({id:d.id,...d.data()}));actErr='';actLoaded=true;render()},err=>{actErr='The Actions list isn’t set up yet.';render()});
+  pushInit();
 })();
 }
 </script>
@@ -972,7 +1099,7 @@ route();
 </script>
 <script>
 /* Backup data button – saves a full JSON copy of this app's database (added 12/12/2026) */
-(()=>{const APP="Maintenance Log",COLS=["entries", "parts", "equipment", "surveys", "compliance", "meta"];
+(()=>{const APP="Maintenance Log",COLS=["entries", "parts", "equipment", "surveys", "compliance", "meta", "actions"];
 const b=document.createElement('button');b.type='button';b.textContent='Back up data';b.title='Save a full copy of this app’s data (JSON file)';
 b.style.cssText='font:600 13px/1.2 Barlow,system-ui,sans-serif;min-height:30px;padding:3px 11px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;cursor:pointer;white-space:nowrap;opacity:.28';
 b.onmouseenter=()=>b.style.opacity='1';b.onmouseleave=()=>b.style.opacity='.28';b.onfocus=b.onmouseenter;b.onblur=b.onmouseleave;
@@ -987,7 +1114,7 @@ b.onclick=async()=>{b.disabled=true;b.textContent='Backing up…';
     b.textContent='✓ Backup saved – '+n+' records';
   }catch(e){b.textContent='Backup not saved';console.error('Backup',e)}
   reset()};
-const onLog=()=>{b.hidden=['inventory','shopping','compliance'].includes(location.hash.slice(1))};addEventListener('hashchange',onLog);onLog();
+const onLog=()=>{b.hidden=['inventory','shopping','compliance','actions'].includes(location.hash.slice(1))};addEventListener('hashchange',onLog);onLog();
 const add=()=>{const nb=document.getElementById('newBtn');if(!nb){b.style.cssText+=';position:fixed;left:10px;bottom:10px;z-index:50;color:inherit;border-color:rgba(128,128,128,.35)';document.body.appendChild(b);return}const st=document.createElement('style');st.textContent='.hact{position:relative;flex:none;align-self:flex-start;margin-top:17px}.hact .bk{position:absolute;right:0;top:calc(100% + 8px)}@media(max-width:700px){.hact{align-self:center;margin-top:0}.hact .bk{position:static}}';document.head.appendChild(st);const w=document.createElement('div');w.className='hact';b.classList.add('bk');nb.parentNode.insertBefore(w,nb);w.appendChild(nb);w.appendChild(b)};document.body?add():addEventListener('DOMContentLoaded',add);
 })();
 </script>

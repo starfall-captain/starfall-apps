@@ -366,6 +366,10 @@ const VIEWS=['dashboard','tasks','gantt','board','workload','budget','quotes','i
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'dashboard';
   $$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));$$('#nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));render(v)}
 addEventListener('hashchange',route);
+/* deep links from the Maintenance Log Actions tab: #open=GEN-03 (added 15/12/2026) */
+function deepOpen(){const m=/^#open=(.+)$/.exec(decodeURIComponent(location.hash||''));if(!m)return;const k=m[1].trim().toUpperCase();history.replaceState(null,'','#tasks');route();
+  let n=0;const t=setInterval(()=>{n++;try{const x=S.ready&&S.tasks.find(t=>String(t.id).toUpperCase()===k);if(x){clearInterval(t);openTask(x)}}catch(e){}if(n>80)clearInterval(t)},250)}
+addEventListener('hashchange',deepOpen);setTimeout(deepOpen,0);
 let cur='dashboard';
 function render(v){cur=v||cur;if(!S.ready)return;header();
   ({dashboard:rDash,tasks:rTasks,gantt:rGantt,board:rBoard,workload:rWork,budget:rBudget,quotes:rQuotes,invoices:rInv,contractors:rCon,owner:rOwner,settings:rSet})[cur]()}

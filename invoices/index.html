@@ -959,6 +959,10 @@ function route(){const h=(location.hash||(canWrite?'#to-pay':'#owner')).slice(1)
   for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!=='v-'+v;
   document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v))}
 addEventListener('hashchange',route);
+/* deep links from the Maintenance Log Actions tab: #open=SF-0908 or #open=F114 (added 15/12/2026) */
+function deepOpen(){const m=/^#open=(.+)$/.exec(decodeURIComponent(location.hash||''));if(!m)return;const k=m[1].trim().toUpperCase();history.replaceState(null,'','#'+(/^F\d+$/.test(k)?'findings':'invoices'));route();
+  let n=0;const t=setInterval(()=>{n++;try{if(/^F\d+$/.test(k)){if(FND&&FND.get(k.slice(1))){clearInterval(t);openFind(k.slice(1))}}else if(INV&&INV.get(k)){clearInterval(t);openDet(k)}}catch(e){}if(n>80)clearInterval(t)},250)}
+addEventListener('hashchange',deepOpen);setTimeout(deepOpen,0);
 document.addEventListener('click',e=>{const m=e.target.closest('[data-more]');if(!m)return;e.stopPropagation();e.preventDefault();const td=m.closest('td');for(const el of td.querySelectorAll('.scS,.scF'))el.hidden=!el.hidden},true);
 document.addEventListener('click',e=>{const t=e.target.closest('[data-pay],[data-det],[data-open],[data-reveal],[data-supinv],[data-pedit],[data-fedit],[data-ledit],[data-qedit],[data-qopen],[data-qform]');if(!t||t.tagName==='SELECT')return;
   if(t.dataset.qopen){openQuoteFile(t.dataset.qopen);return}
