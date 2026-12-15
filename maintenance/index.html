@@ -98,7 +98,7 @@ html::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area
   </div>
   <div id="compBar" hidden>
     <div class="srow"><label class="srch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="cq" type="search" placeholder="Search surveys and safety gear…" aria-label="Search compliance"></label><button class="btn pri addm" type="button" aria-label="Add item"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
-    <div class="seg" id="cseg" role="group" aria-label="Show"><button type="button" data-s="sv">Surveys</button><button type="button" data-s="eq">LSA &amp; FFE</button></div>
+    <div class="seg" id="cseg" role="group" aria-label="Show"><button type="button" data-s="sv">Surveys</button><button type="button" data-s="eq">LSA &amp; FFE</button><button type="button" data-s="ce">Certificates</button></div>
     <div class="qf" id="cqf" role="group" aria-label="Compliance filters"></div>
   </div>
   <div class="note muted"><span id="status"></span> <span id="count"></span></div>
@@ -339,10 +339,11 @@ details.more2[open]>summary::after{transform:rotate(-135deg)}
 <aside class="sheet" id="qEditor" aria-label="Edit safety equipment"><div class="sh"><h2 id="qeTitle">Safety item</h2><span class="shb"><button class="btn pri" type="submit" form="qForm" id="qSaveTop">Save</button><button class="x" data-close type="button" aria-label="Close">×</button></span></div>
 <form class="f" id="qForm" novalidate>
   <label for="qName" style="margin-top:4px">Item</label><input id="qName" required placeholder="e.g. Liferafts">
-  <div class="row2"><div><label for="qGroup">Group</label><select id="qGroup"><option>LSA</option><option>Radio</option><option>FFE</option><option>Medical</option><option>Other</option></select></div><div><label for="qIv">Interval (months)</label><input id="qIv" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 12"></div></div>
+  <div class="row2"><div><label for="qGroup">Group</label><select id="qGroup"><option>LSA</option><option>Radio</option><option>FFE</option><option>Medical</option><option>Other</option><option>Vessel cert</option><option>Crew cert</option></select></div><div><label for="qIv">Interval (months)</label><input id="qIv" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 12"></div></div>
   <div class="row2"><div><label for="qMake">Make</label><input id="qMake" placeholder="e.g. Ocean Safety"></div><div><label for="qModel">Model</label><input id="qModel" placeholder="e.g. Jon Buoy MK4"></div></div>
   <div class="row2"><div><label for="qSer">Serial / lot no.</label><input id="qSer"></div><div><label for="qMade">Manufactured</label><input id="qMade" type="month"></div></div>
   <div class="row2"><div><label for="qLast">Last service</label><input id="qLast" type="date"></div><div><label for="qExp">Expiry date</label><input id="qExp" type="date"></div></div>
+  <div class="row2"><div><label for="qTarget">Target date</label><input id="qTarget" type="date"></div><div class="hint" style="align-self:end;padding-bottom:10px">For items with no service record yet: the date it must be done by.</div></div>
   <div class="row2"><div><label for="qReq">Qty required (CYC 2025)</label><input id="qReq"></div><div><label for="qOn">Qty onboard</label><input id="qOn"></div></div>
   <label for="qSvc">Service / check</label><input id="qSvc">
   <label for="qBy">Done by</label><input id="qBy">
@@ -585,7 +586,7 @@ function edit(e){
   $('#drop').hidden=!assets;$('#phOff').hidden=!!assets;pickers();gal();renderUsed();renderEqUsed();dayMark();
   openSheet('#editor');if(!e)setTimeout(()=>$('#iTask').focus(),260);
 }
-function newThing(){if(!db){toast('The log can’t be reached right now');return}view==='inventory'?editPart(null):view==='compliance'?(cseg==='eq'?editEq(null):editSv(null)):edit(null)}
+function newThing(){if(!db){toast('The log can’t be reached right now');return}view==='inventory'?editPart(null):view==='compliance'?(isE()?editEq(null):editSv(null)):edit(null)}
 $('#newBtn').addEventListener('click',newThing);$$('.addm').forEach(b=>b.addEventListener('click',newThing));$('#fab').addEventListener('click',newThing);
 $('#dEdit').addEventListener('click',()=>edit(cur));
 const dayMark=()=>{const v=$('#iDate').value;$$('[data-day]').forEach(b=>b.setAttribute('aria-pressed',v===iso(new Date(Date.now()-b.dataset.day*864e5))))};
@@ -702,10 +703,10 @@ const addMon=(v,n)=>{let[y,m,d]=v.split('-').map(Number);m+=n;y+=Math.floor((m-1
 const eu=v=>{if(!v)return'';const[y,m,d]=v.split('-');return d+'/'+m+'/'+y};
 const daysTxt=n=>{const d=daysTo(n);return d===0?'today':d>0?'in '+d+' day'+(d>1?'s':''):-d+' day'+(d<-1?'s':'')+' ago'};
 const GTXT={LSA:'#854d0e'};const gTxt=g=>GTXT[g]||gCol(g);
-const GCOL={LSA:'#eab308',Radio:'#2563c9',FFE:'#dc2626',Medical:'#15803d'};const gCol=g=>GCOL[g]||'#6b7280';
+const GCOL={LSA:'#eab308',Radio:'#2563c9',FFE:'#dc2626',Medical:'#15803d','Vessel cert':'#0b4f5c','Crew cert':'#7c3aed'};const CERTG=['Vessel cert','Crew cert'];const isCert=x=>CERTG.includes(x.group);const isE=()=>cseg!=='sv';const eqScope=()=>equip.filter(x=>cseg==='ce'?isCert(x):!isCert(x));const gCol=g=>GCOL[g]||'#6b7280';
 const madeTxt=v=>{if(!v)return'';const[y,m]=v.split('-');return m?m+'/'+y:y};
 const eqId=x=>[[x.make,x.model].filter(Boolean).join(' '),x.serial?'S/N / lot '+x.serial:'',x.made?'made '+madeTxt(x.made):''].filter(Boolean).join(' · ');
-function eqNext(q){const iv=num(q.interval),a=q.lastService&&iv?addMon(q.lastService,iv):'',b=q.expiry||'';return a&&b?(a<b?a:b):(a||b)}
+function eqNext(q){const iv=num(q.interval),a=q.lastService&&iv?addMon(q.lastService,iv):'',b=q.expiry||'',t=q.target||'';return [a,b,t].filter(Boolean).sort()[0]||''}
 const EQS={unset:['Add last service or expiry'],over:['Expired / overdue'],pre:['Due before survey'],soon:['Due within 90 days'],ok:['OK']};
 function eqState(q){const n=eqNext(q);if(!n)return'unset';if(n<today())return'over';if(kd.surveyDate&&n<kd.surveyDate)return'pre';if(daysTo(n)<=90)return'soon';return'ok'}
 const svNext=v=>v.planned||v.winClose||v.due||'';
@@ -719,6 +720,7 @@ const spDue=()=>parts.filter(p=>p.eqId&&spExp(p)==='over').length;
 const dueCount=()=>equip.filter(eqDue).length+surveys.filter(svDue).length+spDue();
 const SVSTAT=['Not started','Requested','Booked','In progress','Done','To confirm','Not yet due'],INOUT=['Ashore (out of water)','Afloat (in water)','Either','n/a (paperwork)'],LAUNCH=['Yes – before relaunch','Yes – needs haul-out','Check','No'];
 const SVF=[['','Open items'],['act','Needs action'],['launch','Before relaunch'],['done','Done'],['all','All']];
+const CEF=[['','All certificates'],['act','Needs action'],['unset','No dates yet'],['Vessel cert','Vessel',GCOL['Vessel cert']],['Crew cert','Crew',GCOL['Crew cert']]];
 const EQF=[['','All items'],['act','Needs action'],['unset','No dates yet'],['LSA','LSA',GCOL.LSA],['Radio','Radio',GCOL.Radio],['FFE','FFE',GCOL.FFE],['Medical','Medical',GCOL.Medical]];
 const svCol={over:'var(--red)',due30:'var(--red)',open:'var(--amb)',soon:'var(--amb)',later:'var(--rule)',done:'var(--ok)',unset:'var(--mute)'};
 const svSorted=list=>[...list].sort((a,b)=>(a.status==='Done')-(b.status==='Done')||(svNext(a)||'9').localeCompare(svNext(b)||'9')||num(a.order)-num(b.order));
@@ -726,7 +728,7 @@ function svList(){const q=$('#cq').value.trim().toLowerCase();return svSorted(su
   if(cqf===''&&st==='done')return false;if(cqf==='done'&&st!=='done')return false;if(cqf==='launch'&&!(preLaunch(v)&&st!=='done'))return false;
   if(cqf==='act'&&!(['over','due30','open','unset'].includes(st)||afterLaunch(v)))return false;
   return !q||[v.item,v.who,v.cat,v.notes,v.status].join(' ').toLowerCase().includes(q)})}
-function eqList(){const q=$('#cq').value.trim().toLowerCase();let l=equip.filter(x=>{const st=eqState(x);
+function eqList(){const q=$('#cq').value.trim().toLowerCase();let l=eqScope().filter(x=>{const st=eqState(x);
   if(cqf==='act'&&!['over','pre','soon'].includes(st))return false;if(cqf==='unset'&&st!=='unset')return false;if(GCOL[cqf]&&x.group!==cqf)return false;
   return !q||[x.name,x.group,x.service,x.location,x.notes,x.doneBy,x.make,x.model,x.serial].join(' ').toLowerCase().includes(q)});
   if(cqf==='act')l=[...l].sort((a,b)=>eqNext(a).localeCompare(eqNext(b)));return l}
@@ -736,17 +738,17 @@ function eqRow(x){const st=eqState(x),n=eqNext(x);
   return '<li class="c" data-eqr="'+esc(x.id)+'" tabindex="0" style="--c:'+gCol(x.group)+'"><div><h3>'+esc(x.name)+'</h3><div class="meta">'+esc(eqId(x)||x.service||'')+'</div><div class="chips"><span class="chip" style="--c:'+gTxt(x.group)+'">'+esc(x.group||'Other')+'</span>'+(x.lastService?'<span class="chip t">Last '+esc(full(x.lastService))+'</span>':'')+(x.qtyOnboard!==''&&x.qtyOnboard!=null?'<span class="chip t">'+esc(x.qtyOnboard)+' onboard</span>':'')+(x.expiry?'<span class="chip t">Expires '+esc(full(x.expiry))+'</span>':'')+(()=>{const sp=parts.filter(p=>p.eqId===x.id);if(!sp.length)return'';const bad=sp.some(p=>isLow(p)||spExp(p)==='over'),soon=sp.some(p=>spExp(p)==='soon');return '<span class="chip"'+(bad?' style="--c:var(--red)"':soon?' style="--c:var(--amb)"':' style="--c:var(--ok)"')+'>'+sp.reduce((a,p)=>a+num(p.qty),0)+' spare'+(sp.reduce((a,p)=>a+num(p.qty),0)===1?'':'s')+(bad?' – check':'')+'</span>'})()+((x.photos||[]).length?'<span class="chip t">'+x.photos.length+' photo'+(x.photos.length>1?'s':'')+'</span>':'')+'</div></div><div class="cr"><div class="cd">'+(n?esc(full(n)):'–')+'</div><span class="pill s-'+st+'">'+esc(EQS[st][0])+'</span>'+(n?'<small>'+daysTxt(n)+'</small>':'')+'</div></li>'}
 function renderComp(){
   $$('#cseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===cseg));
-  const F=cseg==='eq'?EQF:SVF;if(!F.some(f=>f[0]===cqf))cqf='';chipsRow($('#cqf'),F,cqf);
+  const F=cseg==='ce'?CEF:isE()?EQF:SVF;if(!F.some(f=>f[0]===cqf))cqf='';chipsRow($('#cqf'),F,cqf);
   for(const[id,k]of[['#kSurvey','surveyDate'],['#kLaunch','relaunch']])if(document.activeElement!==$(id)&&$(id).value!==(kd[k]||''))$(id).value=kd[k]||'';
   const S=(n,l,bad)=>'<span'+(bad&&n?' class="bad"':'')+'><b>'+n+'</b>'+l+'</span>';
   const sd=kd.surveyDate&&daysTo(kd.surveyDate)>=0?'<span><b>'+daysTo(kd.surveyDate)+'</b>days to class + flag survey</span>':'';
-  $('#kStats').innerHTML=sd+(cseg==='eq'?S(equip.filter(x=>eqState(x)==='over').length,'expired',1)+S(equip.filter(x=>eqState(x)==='pre').length,'due before survey',1)+S(equip.filter(x=>eqState(x)==='soon').length,'due within 90 days')+S(spDue(),'safety spares expired',1)+S(parts.filter(p=>p.eqId&&spExp(p)==='soon').length,'safety spares expiring ≤ 90 days')+S(equip.filter(x=>eqState(x)==='unset').length,'without dates')
+  $('#kStats').innerHTML=sd+(isE()?S(eqScope().filter(x=>eqState(x)==='over').length,'expired',1)+S(eqScope().filter(x=>eqState(x)==='pre').length,'due before survey',1)+S(eqScope().filter(x=>eqState(x)==='soon').length,'due within 90 days')+(cseg==='eq'?S(spDue(),'safety spares expired',1)+S(parts.filter(p=>p.eqId&&spExp(p)==='soon').length,'safety spares expiring ≤ 90 days'):'')+S(eqScope().filter(x=>eqState(x)==='unset').length,'without dates')
     :S(surveys.filter(v=>preLaunch(v)&&v.status!=='Done').length,'launch-critical open',1)+S(surveys.filter(v=>['over','due30'].includes(svState(v))).length,'due within 30 days',1)+S(surveys.filter(v=>svState(v)==='soon').length,'coming up within 120 days')+S(surveys.filter(afterLaunch).length,'planned after relaunch',1));
-  const list=cseg==='eq'?eqList():svList(),tot=cseg==='eq'?equip.length:surveys.length;
-  $('#count').textContent=list.length+' of '+tot+(cseg==='eq'?' items':' survey items');
+  const list=isE()?eqList():svList(),tot=isE()?eqScope().length:surveys.length;
+  $('#count').textContent=list.length+' of '+tot+(cseg==='ce'?' certificates':isE()?' items':' survey items');
   let h='';
-  if(cseg==='eq'&&!cqf&&!$('#cq').value){for(const g of[...new Set(list.map(x=>x.group||'Other'))]){const gl=list.filter(x=>(x.group||'Other')===g);h+='<li class="grp">'+esc(g)+'<span>'+gl.length+' item'+(gl.length>1?'s':'')+'</span></li>'+gl.map(eqRow).join('')}}
-  else h=list.map(cseg==='eq'?eqRow:svRow).join('');
+  if(isE()&&!cqf&&!$('#cq').value){for(const g of[...new Set(list.map(x=>x.group||'Other'))]){const gl=list.filter(x=>(x.group||'Other')===g);h+='<li class="grp">'+esc(g)+'<span>'+gl.length+' item'+(gl.length>1?'s':'')+'</span></li>'+gl.map(eqRow).join('')}}
+  else h=list.map(isE()?eqRow:svRow).join('');
   $('#comp').innerHTML=h||'<li class="empty muted">'+(tot?'Nothing matches.':'Nothing here yet. Tap + to add the first item.')+'</li>';
 }
 $('#cseg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cseg=b.dataset.s;cqf='';store.set('cseg',cseg);$('#cBox').hidden=true;route()});
@@ -761,10 +763,10 @@ $('#shopDue').addEventListener('click',e=>{const b=e.target.closest('[data-eqr]'
 /* export: a landscape A4 PDF with the same columns as the old spreadsheet, dates as dd/mm/yyyy */
 const SVH=['Item','Reminder','Status','Next deadline','In / out of water','Affects launch?','Who','Category','Due date','Window opens','Window closes','Planned date','Days left','Notes'];
 const EQH=['Item','Reminder','Next due','Group','Qty required (CYC 2025)','Qty onboard','Service / check','Interval (months)','Last service','Expiry date','Done by','Unit details, location and spares','Reference / notes'];
-const tableRows=()=>cseg==='eq'?[EQH,...eqList().map(q=>[q.name,EQS[eqState(q)][0],eu(eqNext(q)),q.group,q.qtyReq,q.qtyOnboard,q.service,q.interval??'',eu(q.lastService),eu(q.expiry),q.doneBy,[eqId(q),q.location,(()=>{const sp=parts.filter(p=>p.eqId===q.id);return sp.length?'Spares: '+sp.map(p=>num(p.qty)+' x '+p.name+(p.expiry?' (exp. '+eu(p.expiry)+')':'')).join('; '):''})()].filter(Boolean).join('\n'),q.notes])]
+const tableRows=()=>isE()?[EQH,...eqList().map(q=>[q.name,EQS[eqState(q)][0],eu(eqNext(q)),q.group,q.qtyReq,q.qtyOnboard,q.service,q.interval??'',eu(q.lastService),eu(q.expiry),q.doneBy,[eqId(q),q.location,(()=>{const sp=parts.filter(p=>p.eqId===q.id);return sp.length?'Spares: '+sp.map(p=>num(p.qty)+' x '+p.name+(p.expiry?' (exp. '+eu(p.expiry)+')':'')).join('; '):''})()].filter(Boolean).join('\n'),q.notes])]
   :[SVH,...svList().map(v=>{const n=svNext(v);return[v.item,SVS[svState(v)]+(afterLaunch(v)?' – after relaunch':''),v.status,eu(n),v.inOut,v.launch,v.who,v.cat,eu(v.due),eu(v.winOpen),eu(v.winClose),eu(v.planned),n&&v.status!=='Done'?daysTo(n):'',v.notes]})];
-const expName=()=>today()+' - Starfall - '+(cseg==='eq'?'LSA and FFE register':'Survey planner');
-const cFilt=()=>{const F=cseg==='eq'?EQF:SVF,f=F.find(x=>x[0]===cqf),q=$('#cq').value.trim();return [f?f[1]:'',q?'search "'+q+'"':''].filter(Boolean).join(', ')};
+const expName=()=>today()+' - Starfall - '+(cseg==='ce'?'Certificates':isE()?'LSA and FFE register':'Survey planner');
+const cFilt=()=>{const F=cseg==='ce'?CEF:isE()?EQF:SVF,f=F.find(x=>x[0]===cqf),q=$('#cq').value.trim();return [f?f[1]:'',q?'search "'+q+'"':''].filter(Boolean).join(', ')};
 const loadJs=src=>new Promise((res,rej)=>{if(document.querySelector('script[src="'+src+'"]'))return res();const el=document.createElement('script');el.src=src;el.onload=res;el.onerror=()=>rej(new Error('PDF tools could not load'));document.head.appendChild(el)});
 const pdfTxt=v=>String(v??'').replace(/≤/g,'<=').replace(/≥/g,'>=').replace(/→/g,'->').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[^\x00-\xff–—•×°€]/g,'');
 /* shared PDF pieces: the agreed three-part footer on every page */
@@ -816,9 +818,9 @@ $('#iExport').addEventListener('click',async()=>{const btn=$('#iExport');if(btn.
   catch(err){if(err?.code!=='declined')toast('Could not export: '+(err?.message||err?.code||'error'))}finally{btn.disabled=false}});
 async function makePdf(){
   await pdfLibs();
-  const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),[head,...body]=tableRows(),isEq=cseg==='eq';
+  const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),[head,...body]=tableRows(),isEq=isE();
   const W=doc.internal.pageSize.getWidth();
-  doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(11,79,92);doc.text(isEq?'S/Y STARFALL – LSA, FFE, Radio and Medical Register':'S/Y STARFALL – Survey and Certification Planner',10,13);
+  doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(11,79,92);doc.text(isEq?(cseg==='ce'?'S/Y STARFALL – Vessel and Crew Certificates':'S/Y STARFALL – LSA, FFE, Radio and Medical Register'):'S/Y STARFALL – Survey and Certification Planner',10,13);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(80);
   doc.text(pdfTxt('Class RINA · Flag Malta · Class + flag survey '+(kd.surveyDate?eu(kd.surveyDate):'not set')+' · Relaunch '+(kd.relaunch?eu(kd.relaunch):'not set')+' · Printed '+eu(today())+' · Showing: '+(cFilt()||'all')+' ('+body.length+' rows)'),10,19);
   const red=[200,50,31],amb=[194,120,3],grn=[11,122,107];
@@ -858,7 +860,7 @@ function showEq(id){curEq=equip.find(x=>x.id===id);if(!curEq)return;const x=curE
   $('#qdGroup').textContent=x.group||'Other';$('#qdName').textContent=x.name;
   const hist=all.filter(e=>(e.equipServiced||[]).some(q=>q.id===x.id));const row=(k,v)=>v!==''&&v!=null?'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>':'';
   $('#qdBody').innerHTML='<div class="cf" style="margin-top:4px"><span><span class="muted" style="font-size:14px">Next due</span><br><b style="font:700 30px/1.1 \'Barlow Condensed\',sans-serif">'+(n?esc(full(n)):'Not set')+'</b>'+(n?' <span class="muted">'+daysTxt(n)+'</span>':'')+'</span><span class="pill s-'+st+'">'+esc(EQS[st][0])+'</span></div>'
-    +'<dl class="kv">'+row('Make',x.make)+row('Model',x.model)+row('Serial / lot no.',x.serial)+row('Manufactured',madeTxt(x.made))+row('Service / check',x.service)+row('Interval',x.interval?x.interval+' months':'')+row('Last service',x.lastService?full(x.lastService):'')+row('Expiry date',x.expiry?full(x.expiry):'')+row('Qty required',x.qtyReq)+row('Qty onboard',x.qtyOnboard)+row('Done by',x.doneBy)+'</dl>'
+    +'<dl class="kv">'+row('Make',x.make)+row('Model',x.model)+row('Serial / lot no.',x.serial)+row('Manufactured',madeTxt(x.made))+row('Service / check',x.service)+row('Interval',x.interval?x.interval+' months':'')+row('Target date',x.target?full(x.target):'')+row('Last service',x.lastService?full(x.lastService):'')+row('Expiry date',x.expiry?full(x.expiry):'')+row('Qty required',x.qtyReq)+row('Qty onboard',x.qtyOnboard)+row('Done by',x.doneBy)+'</dl>'
     +((x.photos||[]).length?'<h4>Label and certificate photos</h4><div class="chips">'+x.photos.map((p,i)=>'<button type="button" data-qlb="'+i+'" style="border:0;padding:0;background:none" aria-label="Open photo '+(i+1)+'"><img class="th" alt="" src="'+blob(p)+'"></button>').join('')+'</div>':'')+(x.location?'<h4>Location / serial nos.</h4><p>'+esc(x.location)+'</p>':'')+(x.notes?'<h4>Reference / notes</h4><p>'+esc(x.notes)+'</p>':'')
     +(()=>{const sp=parts.filter(p=>p.eqId===x.id);return '<h4>Spares onboard</h4>'+(sp.length?'<ul class="hist">'+sp.map(p=>'<li><a href="#inventory" data-part="'+esc(p.id)+'">'+esc(p.name)+(p.expiry?' · exp. '+esc(full(p.expiry)):'')+'</a><b'+(isLow(p)||spExp(p)==='over'?' style="color:var(--red)"':spExp(p)==='soon'?' style="color:var(--amb)"':'')+'>'+esc(num(p.qty))+' in stock'+(isLow(p)?' · reorder':'')+(spExp(p)==='over'?' · expired':'')+'</b></li>').join('')+'</ul>':'<p class="muted">No spares linked yet.</p>')+'<p><button class="btn" type="button" id="qdSpare">Add a spare for this item</button></p>'})()+'<h4>Service history</h4>'+(hist.length?'<ul class="hist">'+hist.map(e=>'<li><a href="#log" data-entry="'+esc(e.id)+'">'+esc(full(e.date))+' · '+esc(e.task)+'</a><b>'+((e.photos||[]).length+(e.docs||[]).length?((e.photos||[]).length+(e.docs||[]).length)+' file'+((e.photos||[]).length+(e.docs||[]).length>1?'s':''):'')+'</b></li>').join('')+'</ul>':'<p class="muted">No log entries yet. Use “Log a service” to record one with its certificate photo.</p>');
   $('#qdLog').hidden=$('#qdEdit').hidden=$('#qdDel').hidden=!db;openSheet('#qDetail')}
@@ -867,14 +869,14 @@ $('#qdLog').addEventListener('click',()=>{const x=curEq;edit(null);draft.eq=[{id
 $('#qdEdit').addEventListener('click',()=>editEq(curEq));
 $('#qdDel').addEventListener('click',()=>{$('#qdConfirm').innerHTML='<div class="cf" style="margin-top:16px"><span>Delete this item from the register? Log entries keep its name.</span><span class="acts" style="margin:0"><button class="btn pri" type="button" id="yQDel">Delete</button><button class="btn ghost" type="button" id="nQDel">Keep</button></span></div>';
   $('#nQDel').onclick=()=>$('#qdConfirm').innerHTML='';$('#yQDel').onclick=async()=>{const x=curEq,data=strip(x);try{await ecol.doc(x.id).delete();closeAll();toast('Item deleted',()=>ecol.doc(x.id).set(data))}catch(err){$('#qdConfirm').innerHTML='<div class="err">Could not delete: '+esc(err.message||err.code)+'</div>'}}});
-function editEq(x){curEq=x||null;$('#qeTitle').textContent=x?'Edit safety item':'New safety item';
-  const set=(id,v)=>$(id).value=v??'';set('#qName',x?.name);$('#qGroup').value=x?.group&&GCOL[x.group]?x.group:(x?'Other':(GCOL[cqf]?cqf:'LSA'));set('#qIv',x?.interval);set('#qLast',x?.lastService);set('#qExp',x?.expiry);set('#qReq',x?.qtyReq);set('#qOn',x?.qtyOnboard);set('#qSvc',x?.service);set('#qBy',x?.doneBy);set('#qLoc',x?.location);set('#qNotes',x?.notes);set('#qMake',x?.make);set('#qModel',x?.model);set('#qSer',x?.serial);set('#qMade',x?.made);qPhotos=(x?.photos||[]).map(id=>({id}));qgal();
+function editEq(x){curEq=x||null;const ce=x?isCert(x):cseg==='ce';$('#qeTitle').textContent=(x?'Edit ':'New ')+(ce?'certificate':'safety item');
+  const set=(id,v)=>$(id).value=v??'';set('#qName',x?.name);$('#qGroup').value=x?.group&&GCOL[x.group]?x.group:(x?'Other':(GCOL[cqf]?cqf:(cseg==='ce'?'Vessel cert':'LSA')));set('#qIv',x?.interval);set('#qLast',x?.lastService);set('#qExp',x?.expiry);set('#qTarget',x?.target);set('#qReq',x?.qtyReq);set('#qOn',x?.qtyOnboard);set('#qSvc',x?.service);set('#qBy',x?.doneBy);set('#qLoc',x?.location);set('#qNotes',x?.notes);set('#qMake',x?.make);set('#qModel',x?.model);set('#qSer',x?.serial);set('#qMade',x?.made);qPhotos=(x?.photos||[]).map(id=>({id}));qgal();
   $('#qErr').textContent='';openSheet('#qEditor');if(!x)setTimeout(()=>$('#qName').focus(),260)}
 $('#qForm').addEventListener('submit',async ev=>{ev.preventDefault();const name=$('#qName').value.trim();if(!name){$('#qErr').textContent='Name the item.';return}
   if($('#qSave').disabled)return;$('#qSave').disabled=$('#qSaveTop').disabled=true;
   try{const old=curEq,g=id=>$(id).value.trim(),id=old?.id||nid('eq'),iv=g('#qIv');
     const photos=[];for(const p of qPhotos){if(p.file){if(!assets)throw new Error('photo upload is not available');$('#qSave').textContent='Uploading photo…';photos.push((await assets.upload(p.file)).id)}else photos.push(p.id)}$('#qSave').textContent='Save';
-    const data={...(old?strip(old):{}),name,make:g('#qMake'),model:g('#qModel'),serial:g('#qSer'),made:g('#qMade'),photos,group:g('#qGroup'),interval:iv===''?null:Math.max(0,Math.round(num(iv))),lastService:g('#qLast'),expiry:g('#qExp'),qtyReq:g('#qReq'),qtyOnboard:g('#qOn'),service:g('#qSvc'),doneBy:g('#qBy'),location:g('#qLoc'),notes:g('#qNotes'),order:old?.order??(Math.max(0,...equip.map(x=>num(x.order)))+1),created:old?.created||Date.now(),updated:Date.now()};
+    const data={...(old?strip(old):{}),name,make:g('#qMake'),model:g('#qModel'),serial:g('#qSer'),made:g('#qMade'),photos,group:g('#qGroup'),interval:iv===''?null:Math.max(0,Math.round(num(iv))),lastService:g('#qLast'),expiry:g('#qExp'),target:g('#qTarget'),qtyReq:g('#qReq'),qtyOnboard:g('#qOn'),service:g('#qSvc'),doneBy:g('#qBy'),location:g('#qLoc'),notes:g('#qNotes'),order:old?.order??(Math.max(0,...equip.map(x=>num(x.order)))+1),created:old?.created||Date.now(),updated:Date.now()};
     await ecol.doc(id).set(data);const oldData=old?strip(old):null;closeAll();
     toast(old?'Item updated':'Item added',async()=>{oldData?await ecol.doc(id).set(oldData):await ecol.doc(id).delete()})}
   catch(err){$('#qErr').textContent='Could not save: '+(err?.message||err?.code||'unknown error')}finally{$('#qSave').disabled=$('#qSaveTop').disabled=false}});
