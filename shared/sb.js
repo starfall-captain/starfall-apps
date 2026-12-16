@@ -40,11 +40,26 @@
       w.remove(); ready();
     };
   }
-  sb.auth.getSession().then(({ data }) => {
-    if (data.session) ready();
-    else if (document.body) signInScreen();
-    else addEventListener('DOMContentLoaded', signInScreen);
-  });
+  /* Start-up: confirm the saved sign-in. A bad connection or an expired sign-in must never leave the app
+     waiting forever – retry, and if it still can't be confirmed, show the sign-in screen. */
+  let done = false;
+  const go = () => { if (!done) { done = true; const w = document.getElementById('sbLogin'); if (w) w.remove(); ready(); } };
+  const login = () => { if (!done && !document.getElementById('sbLogin')) { if (document.body) signInScreen(); else addEventListener('DOMContentLoaded', signInScreen); } };
+  sb.auth.onAuthStateChange((ev, session) => { if (session && (ev === 'SIGNED_IN' || ev === 'TOKEN_REFRESHED' || ev === 'INITIAL_SESSION')) go(); });
+  (async () => {
+    for (let i = 0; i < 6 && !done; i++) {
+      try {
+        const r = await Promise.race([sb.auth.getSession(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 8000))]);
+        if (r.error) throw r.error;
+        if (r.data.session) return go();
+        return login();
+      } catch (e) {
+        if (/refresh|invalid|expired|jwt/i.test(String(e && e.message))) { try { await sb.auth.signOut({ scope: 'local' }); } catch {} return login(); }
+        await new Promise(r => setTimeout(r, 2000 * (i + 1)));
+      }
+    }
+    if (!done) { try { await sb.auth.signOut({ scope: 'local' }); } catch {} login(); }
+  })();
   window.SB.signOut = async () => { await sb.auth.signOut(); location.reload(); };
 
   /* ---------- files (photos, documents) ---------- */
