@@ -6,7 +6,12 @@
   const KEY = 'sb_publishable_gDqCWeeS2ecFn0eSFE_nnw_EgC_NvmJ';
   const BUCKET = 'files';
   const PREFIX = (document.currentScript && document.currentScript.dataset.prefix) || 'ml_';
-  const sb = supabase.createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  /* Password reset: the emailed link brings the user back here with "?reset=1" (and the sign-in in the address). */
+  const HASH = new URLSearchParams(location.hash.replace(/^#/, ''));
+  let recovering = new URLSearchParams(location.search).has('reset') || HASH.get('type') === 'recovery';
+  const linkError = HASH.get('error_description');
+  const cleanUrl = () => { try { history.replaceState(null, '', location.pathname); } catch {} };
+  const sb = supabase.createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true, flowType: 'implicit' } });
   window.SB = { client: sb, prefix: PREFIX };
 
   /* ---------- sign-in ---------- */
@@ -24,14 +29,29 @@
       #sbLogin input{width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border:1px solid #c9d4d6;border-radius:9px}
       #sbLogin button{margin-top:18px;width:100%;font:600 16px Barlow,system-ui,sans-serif;padding:12px;border:0;border-radius:9px;background:#c8321f;color:#fff}
       #sbLogin .err{color:#c8321f;font-size:14px;min-height:20px;margin-top:10px}
+      #sbLogin .err.ok{color:#1f7a4d}
+      #sbLogin .lnk{margin-top:10px;background:none;color:#0b4f5c;font-weight:600;font-size:14px;padding:6px;text-decoration:underline}
     </style>
     <form autocomplete="on">
       <h1>S/Y Starfall</h1><p>Sign in to open the ship's apps.</p>
       <label for="sbE">Email</label><input id="sbE" type="email" autocomplete="username" required>
       <label for="sbP">Password</label><input id="sbP" type="password" autocomplete="current-password" required>
-      <button type="submit">Sign in</button><div class="err" id="sbErr"></div>
+      <button type="submit">Sign in</button>
+      <button type="button" class="lnk" id="sbForgot">Forgot password?</button>
+      <div class="err" id="sbErr"></div>
     </form>`;
     document.body.appendChild(w);
+    const msg = (t, ok) => { const e = w.querySelector('#sbErr'); e.textContent = t; e.classList.toggle('ok', !!ok); };
+    if (linkError) { msg('That reset link no longer works (' + linkError + '). Ask for a new one below.'); cleanUrl(); }
+    w.querySelector('#sbForgot').onclick = async () => {
+      const email = w.querySelector('#sbE').value.trim();
+      if (!email) { msg('Type your email above first, then tap "Forgot password?" again.'); w.querySelector('#sbE').focus(); return; }
+      const b = w.querySelector('#sbForgot'); b.disabled = true; b.textContent = 'Sending…';
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '?reset=1' });
+      b.disabled = false; b.textContent = 'Forgot password?';
+      if (error) return msg('Could not send the reset email: ' + error.message);
+      msg('Reset email sent to ' + email + '. Open the link in it to choose a new password.', true);
+    };
     w.querySelector('form').onsubmit = async ev => {
       ev.preventDefault();
       const b = w.querySelector('button'); b.disabled = true; b.textContent = 'Signing in…';
@@ -40,18 +60,39 @@
       w.remove(); ready();
     };
   }
+  function newPasswordScreen() {
+    if (document.getElementById('sbNewPw')) return;
+    if (!document.body) return addEventListener('DOMContentLoaded', newPasswordScreen);
+    const old = document.getElementById('sbLogin'); if (old) old.remove();
+    signInScreen();
+    const w = document.getElementById('sbLogin'); const f = w.querySelector('form'); f.id = 'sbNewPw';
+    f.innerHTML = `<h1>S/Y Starfall</h1><p>Choose a new password for the ship's apps.</p>
+      <label for="sbN1">New password</label><input id="sbN1" type="password" autocomplete="new-password" minlength="8" required>
+      <label for="sbN2">New password again</label><input id="sbN2" type="password" autocomplete="new-password" minlength="8" required>
+      <button type="submit">Save new password</button><div class="err" id="sbErr"></div>`;
+    f.onsubmit = async ev => {
+      ev.preventDefault();
+      const p1 = f.querySelector('#sbN1').value, p2 = f.querySelector('#sbN2').value, err = f.querySelector('#sbErr');
+      if (p1 !== p2) { err.textContent = 'The two passwords are not the same.'; return; }
+      const b = f.querySelector('button'); b.disabled = true; b.textContent = 'Saving…';
+      const { error } = await sb.auth.updateUser({ password: p1 });
+      if (error) { err.textContent = 'Could not save: ' + error.message; b.disabled = false; b.textContent = 'Save new password'; return; }
+      recovering = false; cleanUrl(); w.remove(); go();
+    };
+  }
   /* Start-up: confirm the saved sign-in. A bad connection or an expired sign-in must never leave the app
      waiting forever – retry, and if it still can't be confirmed, show the sign-in screen. */
   let done = false;
-  const go = () => { if (!done) { done = true; const w = document.getElementById('sbLogin'); if (w) w.remove(); ready(); } };
+  const go = () => { if (recovering) return newPasswordScreen(); if (!done) { done = true; const w = document.getElementById('sbLogin'); if (w) w.remove(); ready(); } };
   const login = () => { if (!done && !document.getElementById('sbLogin')) { if (document.body) signInScreen(); else addEventListener('DOMContentLoaded', signInScreen); } };
-  sb.auth.onAuthStateChange((ev, session) => { if (session && (ev === 'SIGNED_IN' || ev === 'TOKEN_REFRESHED' || ev === 'INITIAL_SESSION')) go(); });
+  sb.auth.onAuthStateChange((ev, session) => { if (ev === 'PASSWORD_RECOVERY') recovering = true; if (session && (ev === 'SIGNED_IN' || ev === 'TOKEN_REFRESHED' || ev === 'INITIAL_SESSION')) go(); });
   (async () => {
     for (let i = 0; i < 6 && !done; i++) {
       try {
         const r = await Promise.race([sb.auth.getSession(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 8000))]);
         if (r.error) throw r.error;
         if (r.data.session) return go();
+        if (recovering) { recovering = false; cleanUrl(); }
         return login();
       } catch (e) {
         if (/refresh|invalid|expired|jwt/i.test(String(e && e.message))) { try { await sb.auth.signOut({ scope: 'local' }); } catch {} return login(); }
